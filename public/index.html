@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111416">
+<title>iCORTEX pro</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23111416'/%3E%3Cpath d='M14 4 5 13h5l-1 7 9-9h-5z' fill='%23d6fb5a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#111416;--panel:#1b2023;--line:#3a4245;--text:#f3f5ef;--muted:#a9b2b2;--lime:#d6fb5a;--lime2:#7c982f;--purple:#b8a2ec;--red:#ff7a6b;--dark:#1c2513;--h:"Space Grotesk",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.45 "DM Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--h);font-weight:700;line-height:1.08;letter-spacing:-.03em;text-wrap:balance}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}button:disabled{cursor:default}
+:is(button,input,summary):focus-visible{outline:3px solid var(--purple);outline-offset:3px}
+.shell{max-width:1080px;min-height:100dvh;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) max(18px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;height:68px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font:700 21px var(--h);letter-spacing:-.04em}.brand svg{width:24px;fill:var(--lime)}
+.brand b{background:var(--lime);color:var(--dark);border-radius:5px;padding:3px 6px;font:700 12px "DM Sans",sans-serif;letter-spacing:0}
+.tools{display:flex;gap:8px}.ic{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center}.ic svg{width:21px}
+.ic.i{font:italic 700 21px Georgia,serif}
+.go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:12px 18px;border-radius:12px;background:var(--lime);color:var(--dark);font-weight:700;font-size:18px}
+.go:active{transform:translateY(2px)}.go:disabled{opacity:.5}
+.alt{width:100%;min-height:50px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.txt{color:var(--muted);text-decoration:underline;text-underline-offset:4px;padding:8px 12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+/* ingresso */
+.home{flex:1;display:grid;gap:26px;padding:30px 0;align-content:start}.home h1{font-size:clamp(44px,12.5vw,76px)}.home h1 span{color:var(--lime);display:block}
+.lead{color:var(--muted);margin-top:14px;font-size:18px}
+.seg{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px}.seg button{flex:1;border-radius:9px;font-weight:600;color:var(--muted)}.seg .on{background:#343c3b;color:var(--text)}
+form{display:grid;gap:16px;margin-top:20px}label{display:grid;gap:7px;font-weight:600}
+input{width:100%;height:54px;padding:0 15px;font-size:18px;background:var(--bg);border:1px solid #59646a;border-radius:10px}
+#code{text-transform:uppercase;letter-spacing:.2em;font-weight:700}
+/* stanza */
+.room{flex:1;display:grid;gap:18px;padding:18px 0;align-content:start}
+.arena{display:grid;justify-items:center;gap:18px;text-align:center;padding:16px 16px 20px;background:radial-gradient(ellipse at 50% 45%,#2a3522 0,transparent 68%),var(--panel)}
+.arena.answer{background:radial-gradient(ellipse at 50% 45%,#3b2d52 0,transparent 72%),var(--panel)}
+.arena.ko{background:radial-gradient(ellipse at 50% 45%,#4a2521 0,transparent 72%),var(--panel)}
+.bar{display:flex;justify-content:space-between;align-items:center;width:100%;color:var(--muted);font-weight:600}
+.bar button{color:var(--lime);font-weight:700;padding:0 14px;border:1px solid var(--line);border-radius:10px;letter-spacing:.06em}
+.msg{min-height:66px;display:grid;align-content:center;gap:4px}.msg h2{font-size:clamp(27px,8vw,38px);overflow-wrap:anywhere}.msg p{color:var(--muted)}
+.bw{position:relative;width:min(264px,72vw);aspect-ratio:1;display:grid;place-items:center;margin-bottom:12px}
+.buzz{width:88%;aspect-ratio:1;border-radius:50%;background:var(--lime);color:var(--dark);border:3px solid #e7ff9c;box-shadow:0 10px 0 var(--lime2),0 15px 0 6px #101612;display:grid;place-content:center;justify-items:center;gap:2px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;font:700 46px/1 var(--h);letter-spacing:-.04em;padding:0 14px;overflow-wrap:anywhere}
+.buzz svg{width:58px;fill:currentColor}.buzz:not(:disabled):active,.buzz.down{transform:translateY(8px);box-shadow:0 2px 0 var(--lime2),0 7px 0 6px #101612}
+.answer .buzz{background:var(--purple);border-color:#d5c6f6;color:#241a33;box-shadow:0 10px 0 #776493,0 15px 0 6px #16121c}
+.ko .buzz{background:var(--red);border-color:#ffc0b7;color:#35110c;box-shadow:0 10px 0 #a3483d,0 15px 0 6px #1a100f}
+.buzz .n{font-size:88px;font-variant-numeric:tabular-nums}.buzz small{font:600 16px "DM Sans",sans-serif;letter-spacing:0}
+.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}.ring circle{fill:none;stroke:var(--purple);stroke-width:3;stroke-linecap:round}
+.ring.low circle{stroke:var(--red)}
+.ctl{width:100%;max-width:420px;display:grid;gap:10px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .go{min-height:68px;font-size:20px}.no{background:var(--red);color:#35110c}
+.wait{color:var(--muted)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.ph h2{font-size:24px}.ph span{color:var(--muted)}
+ol.rank{list-style:none;margin:0;padding:0}.rank li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #2a3134}.rank li:last-child{border:0}
+.pos{width:22px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}.av{flex:none;width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-weight:700;color:#1d1a24}
+.nm{flex:1;font-weight:600;overflow-wrap:anywhere;line-height:1.25}.nm small{display:block;font-weight:400;color:var(--muted);font-size:14px}.off{opacity:.5}
+.sc{font:700 25px var(--h);font-variant-numeric:tabular-nums}.first .sc,.first .pos{color:var(--lime)}
+.rm{width:44px;font-size:22px;color:var(--muted);margin-right:-10px}
+.opts{display:grid;gap:12px}.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.chips button{border:1px solid var(--line);border-radius:10px;font-weight:600}.chips .on{background:var(--lime);border-color:var(--lime);color:var(--dark)}
+.side{display:grid;gap:18px;align-content:start}.end{display:flex;flex-wrap:wrap;justify-content:center}
+dialog{width:min(520px,100% - 24px);max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--text);padding:0}dialog::backdrop{background:#080c0fd9}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 12px 6px 20px;position:sticky;top:0;background:var(--panel)}.dh h2{font-size:26px}.dh button{width:44px;font-size:28px}
+.db{display:grid;gap:16px;padding:6px 20px 20px}.db h3{font-size:19px;margin-bottom:5px}.db ol,.db ul{margin:0;padding-left:22px;display:grid;gap:6px}
+.qr{background:#fff;border-radius:16px;padding:14px;width:min(240px,100%);margin:auto}.qr svg{display:block;width:100%;height:auto}.big{font:700 42px var(--h);letter-spacing:.12em;text-align:center;color:var(--lime)}
+#toast{position:fixed;inset:auto 16px max(18px,env(safe-area-inset-bottom));margin:auto;max-width:460px;background:#f3f5ef;color:#111416;font-weight:600;border-radius:12px;padding:14px 18px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}#toast.on{opacity:1}
+@media(min-width:820px){.home{grid-template-columns:1.1fr 1fr;align-items:center;align-content:center;gap:48px}.room{grid-template-columns:1.5fr 1fr}.arena{align-self:start;padding-bottom:32px}}
+@media(max-height:700px) and (max-width:819px){.bw{width:min(220px,60vw)}.arena{gap:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="shell"><header><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2 4 13.5h6L8.500 22 20 10.500h-6.500z"/></svg>iCORTEX <b>pro</b></div>
+<div class="tools"><button class="ic" id="snd" data-a="sound"></button><button class="ic i" data-a="rules" aria-label="Come si gioca">i</button></div></header>
+<main id="app" style="display:contents"></main></div><div id="toast" role="status" aria-live="polite"></div>
+<dialog id="rules" aria-labelledby="rt"><div class="dh"><h2 id="rt">Come si gioca</h2><button data-a="close" aria-label="Chiudi">×</button></div><div class="db">
+<section><h3>Un turno</h3><ol><li>Girate una carta sul tavolo.</li><li>Chi sa la risposta preme BUZZ!. Vale il primo segnale che arriva: gli altri restano bloccati.</li><li>Chi ha premuto risponde a voce prima che finisca il tempo.</li><li>Chi ha creato la stanza tocca «Giusta» o «Sbagliata».</li><li>Il turno finisce in ogni caso. Girate una nuova carta e chi ha creato la stanza tocca «Nuova carta».</li></ol></section>
+<section><h3>I punti</h3><ul><li>Risposta giusta: 1 punto.</li><li>Risposta sbagliata o tempo scaduto: nessun punto.</li><li>Se il giudizio è sbagliato, chi ha creato la stanza può correggerlo prima della nuova carta.</li></ul></section>
+<section><h3>Il suono</h3><p>Alza il volume del telefono. L'altoparlante in alto a destra lo spegne solo sul tuo.</p></section>
+<button class="alt" data-a="test">Prova il suono</button><button class="go" data-a="close">Ho capito</button></div></dialog>
+<dialog id="inv" aria-labelledby="it"><div class="dh"><h2 id="it">Invita gli amici</h2><button data-a="close" aria-label="Chiudi">×</button></div><div class="db" id="invb"></div></dialog>
+<script src="/qrcode.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),app=$('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem('icx_'+k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem('icx_'+k):localStorage.setItem('icx_'+k,v)}catch{}}};
+let S=null,sess=null,tab='crea',busy=false,until=0,lost=0,sound=store.get('mute')!=='1',lastTick=0,sent=-1,ask='';
+try{sess=JSON.parse(store.get('sess')||'null')}catch{}
+const urlCode=(new URLSearchParams(location.search).get('s')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+if(urlCode){tab='entra';if(sess&&sess.code!==urlCode)sess=null}
+const COL=['#b8a2ec','#d6fb5a','#f4c6a1','#92d8da','#f2a4c2','#ffd15c','#8fb8ff','#9be3a5'];
+const ZAP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2 4 13.5h6L8.500 22 20 10.500h-6.500z"/></svg>';
+
+// ---- Suoni: onde piene e vicine al massimo, nelle frequenze che gli altoparlanti dei telefoni riproducono meglio.
+let ac,out;
+function unlock(){try{
+  if(navigator.audioSession)navigator.audioSession.type='playback'; // iPhone: suona anche con la levetta su silenzioso, dove supportato
+  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();out=ac.createDynamicsCompressor();out.threshold.value=-10;out.knee.value=4;out.ratio.value=12;out.attack.value=.002;out.release.value=.08;out.connect(ac.destination)}
+  if(ac.state!=='running')ac.resume()}catch{}}
+['pointerup','touchend','click','keydown'].forEach(e=>addEventListener(e,unlock,true));
+const SND={ // [inizio, durata, frequenza iniziale, frequenza finale, volume]
+  buzz:[[0,.16,880,880,.95],[.19,.16,880,880,.95],[.38,.5,1320,1320,.95]],
+  ok:[[0,.13,1047,1047,.8],[.14,.13,1319,1319,.8],[.28,.13,1568,1568,.8],[.42,.45,2093,2093,.85]],
+  ko:[[0,.3,420,380,.95],[.34,.65,330,250,.95]],
+  tick:[[0,.09,1500,1500,.75]]};
+function notes(c,dest,name,t0){for(const [s,d,f1,f2,v] of SND[name])for(const [type,k,g] of [['square',1,.55],['sawtooth',1.006,.45]]){
+  const o=c.createOscillator(),a=c.createGain(),t=t0+s;o.type=type;o.frequency.setValueAtTime(f1*k,t);o.frequency.linearRampToValueAtTime(f2*k,t+d);
+  a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v*g,t+.006);a.gain.setValueAtTime(v*g,t+d-.03);a.gain.linearRampToValueAtTime(0,t+d);o.connect(a);a.connect(dest);o.start(t);o.stop(t+d+.01)}}
+function play(n){if(!sound||!ac||ac.state!=='running')return;try{notes(ac,out,n,ac.currentTime+.01)}catch{}}
+const vib=p=>{try{navigator.vibrate?.(p)}catch{}};
+function drawSound(){$('snd').setAttribute('aria-label',sound?'Spegni il suono':'Accendi il suono');$('snd').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.500 9H3v6h3.500L11 19z"/>${sound?'<path d="M15 9a4 4 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/>':'<path d="m16 9 6 6M22 9l-6 6"/>'}</svg>`}
+
+// ---- Collegamento
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)};
+async function api(p,b,signal){let r,j;try{r=await fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),signal})}catch{throw Error('Collegamento assente. Riprova.')}
+  try{j=await r.json()}catch{throw Error('Il gioco non risponde. Riprova.')}if(!r.ok)throw Object.assign(Error(j.error||'Errore'),{game:r.status===400});return j}
+const act=async(type,x={})=>{if(!sess)return;try{await api('act',{...sess,type,...x})}catch(e){toast(e.message)}};
+let ctl=null,run=0;
+async function listen(){const my=++run;ctl?.abort();
+  while(sess&&my===run){const c=ctl=new AbortController(),to=setTimeout(()=>c.abort(),28000);
+    try{const j=await api('state',{...sess,v:S?.v||0},c.signal);if(my!==run)return;const was=lost;lost=0;if(!j.same)take(j);else if(was>=2)render()}
+    catch(e){if(my!==run)return;if(e.game){quit();toast(e.message);return}if(++lost===2)render();await new Promise(r=>setTimeout(r,Math.min(3000,400*lost)))}
+    finally{clearTimeout(to)}}}
+function take(j){const o=S;S=j;until=j.r?.left!=null&&j.phase==='answer'?Date.now()+j.r.left:0;
+  if(o&&(o.phase!==j.phase||o.round!==j.round)){lastTick=0;ask='';
+    if(j.phase==='answer'){play('buzz');vib(j.r.id===j.me?[200,80,300]:150);scrollTo({top:0})}
+    if(j.phase==='result'){play(j.r.ok?'ok':'ko')}
+    if(j.phase==='open')scrollTo({top:0})}
+  render()}
+function quit(){sess=null;S=null;run++;ctl?.abort();store.set('sess',null);document.querySelectorAll('dialog[open]').forEach(d=>d.close());render()}
+let wl;const wake=async()=>{try{if(sess&&!document.hidden)wl=await navigator.wakeLock?.request('screen')}catch{}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sess){listen();wake()}});
+addEventListener('online',()=>sess&&listen());
+setInterval(()=>{if(!until||S?.phase!=='answer')return;const ms=Math.max(0,until-Date.now()),s=Math.ceil(ms/1000),n=$('n');if(!n)return;n.textContent=s;
+  const c=$('rc');c.style.strokeDashoffset=301.6*(1-ms/(S.r.secs*1000));c.parentNode.classList.toggle('low',s<=3);if(s&&s<=3&&s!==lastTick){lastTick=s;play('tick')}},100);
+
+// ---- Schermate
+const link=()=>location.origin+'/?s='+S.code;
+const qr=t=>{try{const q=qrcode(0,'M');q.addData(t);q.make();return `<div class="qr" role="img" aria-label="Codice QR per entrare">${q.createSvgTag({cellSize:4,margin:0,scalable:true})}</div>`}catch{return ''}};
+function home(){const n=esc($('name')?.value??store.get('name')??''),c=esc($('code')?.value??urlCode);
+  return `<section class="home"><div><h1>La risposta?<span>Conquistala.</span></h1><p class="lead">Il primo che preme si prende la parola.</p></div>
+  <div class="panel"><div class="seg"><button data-a="tab" data-v="crea" class="${tab==='crea'?'on':''}" aria-pressed="${tab==='crea'}">Crea partita</button><button data-a="tab" data-v="entra" class="${tab==='entra'?'on':''}" aria-pressed="${tab==='entra'}">Entra</button></div>
+  <form id="f"><label>Il tuo nome<input id="name" maxlength="20" required autocomplete="nickname" value="${n}"></label>
+  <label ${tab==='crea'?'hidden style="display:none"':''}>Codice della stanza<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" ${tab==='entra'?'required':''} value="${c}"></label>
+  <button class="go" ${busy?'disabled':''}>${busy?'Un attimo...':tab==='crea'?'Crea la partita':'Entra nella stanza'}</button></form></div></section>`}
+function room(){
+  const r=S.r,ph=S.phase,host=S.host===S.me,mine=r?.id===S.me,hn=esc(S.players.find(p=>p.id===S.host)?.name),off=lost>=2;
+  let t,d,b,ctlr='';
+  if(ph==='open'){t='Chi la sa?';d='Premi appena sai la risposta.';b=`<button class="buzz" id="buzz" ${off?'disabled':''}>${ZAP}BUZZ!</button>`}
+  else if(ph==='answer'){t=mine?'Tocca a te!':`Risponde ${esc(r.name)}`;d=mine?'Di\' la tua risposta ad alta voce.':'Il pulsante è bloccato.';
+    b=`${until?'<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle id="rc" cx="50" cy="50" r="48" stroke-dasharray="301.6"/></svg>':''}<button class="buzz" disabled>${until?`<span class="n" id="n">${Math.ceil((until-Date.now())/1000)}</span><small>secondi</small>`:`${ZAP}PRESO!`}</button>`;
+    ctlr=host?'<div class="two"><button class="go no" data-a="judge" data-v="0">Sbagliata</button><button class="go" data-a="judge" data-v="1">Giusta</button></div>':`<p class="wait">${hn} dirà se è giusta.</p>`}
+  else{t=r.ok?'Giusta!':r.late?'Tempo scaduto!':'Sbagliata!';d=r.ok?`1 punto a ${mine?'te':esc(r.name)}.`:`Nessun punto per ${mine?'te':esc(r.name)}. Si gira una nuova carta.`;
+    b=`<button class="buzz" disabled>${r.ok?'+1':'0'}<small>${esc(r.name)}</small></button>`;
+    ctlr=host?`<button class="go" data-a="next">Nuova carta</button><button class="txt" data-a="fix" data-v="${r.ok?0:1}">Correggi: era ${r.ok?'sbagliata':'giusta'}</button>`:`<p class="wait">Girate una nuova carta: ${hn} fa ripartire il gioco.</p>`}
+  if(off){t='Collegamento perso';d='Sto riprovando...'}
+  const rank=[...S.players].sort((a,b)=>b.score-a.score),pos=p=>1+rank.filter(x=>x.score>p.score).length;
+  return `<section class="room"><div class="panel arena ${ph==='answer'?'answer':ph==='result'&&!r.ok?'ko':''}"><div class="bar"><span>Carta ${S.round}</span><button data-a="invite" aria-label="Invita gli amici, codice ${S.code}">Invita · ${S.code}</button></div>
+  <div class="msg" aria-live="assertive"><h2>${t}</h2><p>${d}</p></div><div class="bw">${b}</div><div class="ctl">${ctlr}</div></div>
+  <div class="side"><div class="panel"><div class="ph"><h2>Classifica</h2><span>${S.players.length} ${S.players.length===1?'giocatore':'giocatori'}</span></div><ol class="rank">${rank.map(p=>`<li class="${p.score&&pos(p)===1?'first':''} ${p.on?'':'off'}"><span class="pos">${pos(p)}</span><span class="av" style="background:${COL[p.look%8]}">${esc([...p.name][0].toUpperCase())}</span><span class="nm">${esc(p.name)}${p.id===S.me?' (tu)':''}${p.id===S.host?'<small>Giudice</small>':p.on?'':'<small>Non collegato</small>'}</span><span class="sc">${p.score}</span>${host&&p.id!==S.me?`<button class="rm" data-a="kick" data-v="${p.id}" aria-label="Togli ${esc(p.name)}">×</button>`:''}</li>`).join('')}</ol></div>
+  ${host?`<div class="panel opts"><h3>Tempo per rispondere</h3><div class="chips">${S.tempi.map(s=>`<button data-a="secs" data-v="${s}" class="${S.secs===s?'on':''}" aria-pressed="${S.secs===s}">${s?s+' s':'Senza'}</button>`).join('')}</div>${ph==='answer'?'<p class="wait">Vale dalla prossima carta.</p>':''}</div>`:''}
+  <div class="end">${host?`<button class="txt" data-a="reset">${ask==='reset'?'Tocca ancora per azzerare':'Azzera i punti'}</button>`:''}<button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button></div></div></section>`}
+function render(){const f=document.activeElement?.id;app.innerHTML=S?room():sess?'<section class="home"><p class="lead">Rientro nella stanza...</p></section>':home();
+  if(f&&$(f)?.tagName==='INPUT')$(f).focus();if($('inv').open)invite()}
+function invite(){$('invb').innerHTML=`${qr(link())}<p class="big">${S.code}</p><button class="go" data-a="share">Manda il link</button><p class="wait" style="text-align:center">${S.players.length} nella stanza</p>`}
+
+const buzz=()=>{if(S?.phase!=='open'||sent===S.round)return;sent=S.round;$('buzz')?.classList.add('down');vib(40);const n=S.round;act('buzz',{round:n}).then(()=>setTimeout(()=>{if(S?.phase==='open'&&S.round===n){sent=-1;$('buzz')?.classList.remove('down')}},1500))};
+app.addEventListener('pointerdown',e=>{if(e.target.closest('#buzz')&&e.button===0){buzz()}});
+app.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const name=$('name').value.trim(),code=$('code').value.trim();store.set('name',name);busy=true;render();
+  try{sess=await api(tab==='crea'?'create':'join',{name,code});store.set('sess',JSON.stringify(sess));busy=false;sent=-1;history.replaceState(null,'','/');listen();wake()}catch(x){busy=false;render();toast(x.message)}});
+document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG')return e.target.close();if(e.target.closest('#buzz'))return buzz();
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,round=S?.round;
+  if(a==='tab'){tab=v;render()}
+  else if(a==='sound'){sound=!sound;store.set('mute',sound?null:'1');drawSound();if(sound){unlock();setTimeout(()=>play('ok'),60)}}
+  else if(a==='test'){if(!sound){sound=true;store.set('mute',null);drawSound()}unlock();setTimeout(()=>play('buzz'),60)}
+  else if(a==='rules')$('rules').showModal();else if(a==='close')b.closest('dialog').close();
+  else if(a==='invite'){invite();$('inv').showModal()}
+  else if(a==='share'){try{if(navigator.share)await navigator.share({title:'iCORTEX pro',text:'Entra nella mia partita',url:link()});else{await navigator.clipboard.writeText(link());toast('Link copiato.')}}catch(x){if(x.name!=='AbortError')toast(link())}}
+  else if(a==='judge'||a==='fix')act(a,{ok:v==='1',round});else if(a==='next')act('next',{round});else if(a==='secs')act('secs',{secs:+v});
+  else if(a==='kick'){const p=S.players.find(x=>x.id===v);if(ask===v){ask='';act('kick',{id:v})}else{ask=v;toast(`Tocca ancora × per togliere ${p?.name}.`)}}
+  else if(a==='reset'){if(ask==='reset'){ask='';act('reset')}else{ask='reset';render()}}
+  else if(a==='leave'){if(ask==='leave'){ask='';await act('leave');quit()}else{ask='leave';render()}}});
+window.__snd={notes,SND};
+drawSound();render();if(sess){listen();wake()}
+}
+</script></body></html>
