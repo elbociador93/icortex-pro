@@ -29,7 +29,7 @@ function addPlayer(room, name) {
 function create(name) {
   const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let code; do { code = Array.from({ length: 6 }, () => abc[randomInt(abc.length)]).join(''); } while (rooms.has(code));
-  const room = { code, v: 1, n: 0, players: [], screens: [], waiters: new Set(), hostId: null, mode: 'insieme', secs: 15, phase: 'lobby', round: 0, card: null, r: null, deadline: 0, touched: Date.now() };
+  const room = { code, v: 1, n: 0, players: [], screens: [], waiters: new Set(), hostId: null, mode: 'insieme', level: 2, secs: 15, phase: 'lobby', round: 0, card: null, r: null, deadline: 0, touched: Date.now() };
   const p = addPlayer(room, name);
   room.hostId = p.id; rooms.set(code, room);
   return { code, token: p.token };
@@ -53,7 +53,7 @@ function auth(code, tok) {
 
 // ---- Andamento della partita
 function newCard(room) {
-  room.round++; room.card = carta(room.mode, room.card && room.card.type);
+  room.round++; room.card = carta(room.mode, room.card && room.card.type, room.level);
   room.r = null; room.phase = 'pronti'; room.deadline = Date.now() + PRONTI_MS; bump(room);
 }
 // Chi ha sbagliato salta la carta dopo, a meno che non resti nessun altro a poter rispondere.
@@ -91,8 +91,8 @@ function remove(room, id) {
   if (room.r && room.r.discard === id) { room.r.discard = null; auto(room); }
   if (room.phase === 'risposta' && room.r.id === id) nobody(room); else bump(room);
 }
-const testo = (c, a) => c.opts.kind === 'multi' ? lista((Array.isArray(a) ? a : []).slice(0, 5).filter(x => c.opts.list.includes(x)).map(nome))
-  : c.opts.kind === 'sequenza' ? (Array.isArray(a) ? a : []).slice(0, 5).filter(x => c.opts.list.includes(x)).join(', ')
+const testo = (c, a) => c.opts.kind === 'multi' ? lista((Array.isArray(a) ? a : []).slice(0, c.opts.n).filter(x => c.opts.list.includes(x)).map(nome))
+  : c.opts.kind === 'sequenza' ? (Array.isArray(a) ? a : []).slice(0, c.opts.n).filter(x => c.opts.list.includes(x)).join(', ')
   : !c.opts.list.includes(a) ? '' : c.opts.kind === 'oggetti' ? nome(a) : a;
 
 function act(code, tok, a) {
@@ -102,6 +102,7 @@ function act(code, tok, a) {
   switch (a.type) {
     case 'mode': hostOnly(); if (room.phase !== 'lobby') return; if (!['insieme', 'distanza'].includes(a.mode)) err('Versione non valida.');
       room.mode = a.mode; if (a.mode === 'distanza' && !room.secs) room.secs = 15; bump(room); return;
+    case 'level': hostOnly(); if (room.phase !== 'lobby') return; if (![1, 2, 3, 4].includes(a.level)) err('Livello non valido.'); room.level = a.level; bump(room); return;
     case 'secs': hostOnly(); if (room.phase !== 'lobby') return; if (!TEMPI.includes(a.secs) || (!a.secs && room.mode === 'distanza')) err('Tempo non valido.'); room.secs = a.secs; bump(room); return;
     case 'start': hostOnly(); if (room.phase !== 'lobby') return;
       if (room.players.filter(p => online(p)).length < 2) err('Servono almeno 2 giocatori.');
@@ -135,7 +136,7 @@ function act(code, tok, a) {
 function view(room, me) {
   const c = room.card, r = room.r, ph = room.phase, dist = room.mode === 'distanza', host = me.id === room.hostId;
   const out = {
-    code: room.code, v: room.v, me: me.id, tv: !!me.tv, host: room.hostId, mode: room.mode, phase: ph, round: room.round, secs: room.secs, tempi: TEMPI,
+    code: room.code, v: room.v, me: me.id, tv: !!me.tv, host: room.hostId, mode: room.mode, level: room.level, phase: ph, round: room.round, secs: room.secs, tempi: TEMPI,
     screens: room.screens.filter(s => s.on).length, left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
     players: room.players.map(p => ({ id: p.id, name: p.name, look: p.look, cards: p.cards, pieces: p.pieces, on: p.on, skip: ph !== 'lobby' && salta(room, p) }))
   };

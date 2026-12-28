@@ -94,8 +94,9 @@ function lobby(){const host=S.host===S.me,ins=S.mode==='insieme',few=S.players.f
   const tv=!ins?'':`<div class="panel stack"><h3>La TV</h3>${S.screens?'<p class="tvok">Schermo collegato.</p>':`<ol><li>Sulla TV, o su un computer collegato alla TV, apri il browser.</li><li>Vai su <b>${esc(location.host)}/tv</b></li><li>Scrivi il codice <b>${S.code}</b></li></ol>`}<button class="alt" data-a="opentv">Apri lo schermo TV da questo dispositivo</button></div>`;
   return `<section class="room"><div class="side"><div class="panel stack">${qr(link())}<p class="big">${S.code}</p><button class="go" data-a="share">Manda il link agli amici</button></div>
   ${host?tv:''}</div><div class="side">${host?`<div class="panel stack"><h3>Come giocate?</h3><div class="modes">${m('insieme','Tutti insieme','Carte sulla TV, risposte a voce. Tu fai da giudice.')}${m('distanza','A distanza','Ognuno vede la carta sul suo schermo e risponde toccando.')}</div>
+  <h3>Difficoltà</h3><div class="chips quattro">${C.LIVELLI.map((n,i)=>`<button data-a="level" data-v="${i+1}" class="${S.level===i+1?'on':''}" aria-pressed="${S.level===i+1}">${n}</button>`).join('')}</div>
   <h3>Tempo per rispondere</h3><div class="chips">${S.tempi.filter(s=>s||ins).map(s=>`<button data-a="secs" data-v="${s}" class="${S.secs===s?'on':''}" aria-pressed="${S.secs===s}">${s?s+' s':'Senza'}</button>`).join('')}</div>
-  <button class="go" data-a="start" ${few||noTv?'disabled':''}>Inizia la partita</button>${few?'<p class="wait">Servono almeno 2 giocatori.</p>':noTv?'<p class="wait">Prima collega la TV.</p>':''}</div>`:`<div class="panel stack"><h3>${ins?'Si gioca tutti insieme':'Si gioca a distanza'}</h3><p class="wait">${ins?'Le carte si vedranno sulla TV.':'Le carte si vedranno su questo schermo.'} Aspettiamo che ${nomeDi(S.host)} faccia partire la partita.</p></div>`}
+  <button class="go" data-a="start" ${few||noTv?'disabled':''}>Inizia la partita</button>${few?'<p class="wait">Servono almeno 2 giocatori.</p>':noTv?'<p class="wait">Prima collega la TV.</p>':''}</div>`:`<div class="panel stack"><h3>${ins?'Si gioca tutti insieme':'Si gioca a distanza'}</h3><p class="wait">Livello ${C.LIVELLI[S.level-1]}. ${ins?'Le carte si vedranno sulla TV.':'Le carte si vedranno su questo schermo.'} Aspettiamo che ${nomeDi(S.host)} faccia partire la partita.</p></div>`}
   <div class="panel"><div class="ph"><h2>Giocatori</h2><span>${S.players.length}</span></div>${rank()}</div><div class="end"><button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button></div></div></section>`}
 
 // ---- Partita sul telefono
@@ -103,7 +104,7 @@ function risposte(){const o=S.opts,on=x=>sel.indexOf(x)>=0;
   if(o.kind==='sequenza')return `<div class="opts sequenza">${o.list.map(x=>`<button data-a="pick" data-v="${x}" style="background:${o.col[x]}" class="${on(x)?'on':''}"><i>${on(x)?sel.indexOf(x)+1:'&nbsp;'}</i>${x}</button>`).join('')}</div>`;
   if(o.kind==='testo')return `<div class="opts testo">${o.list.map(x=>`<button data-a="pick" data-v="${x}">${x}</button>`).join('')}</div>`;
   return `<div class="opts">${o.list.map(x=>`<button data-a="pick" data-v="${x}" class="${on(x)?'on':''}" aria-pressed="${on(x)}">${C.ogg(x)}${OGG[x].n}</button>`).join('')}</div>`}
-function room(){const r=S.r,ph=S.phase,host=S.host===S.me,ins=S.mode==='insieme',mine=r&&r.id===S.me,me=P(S.me)||{cards:[]},hn=nomeDi(S.host),q=C.domanda(S.type,S.mode);let t='',d='',mid='',ctlr='',cls=ph;
+function room(){const r=S.r,ph=S.phase,host=S.host===S.me,ins=S.mode==='insieme',mine=r&&r.id===S.me,me=P(S.me)||{cards:[]},hn=nomeDi(S.host),q=C.domanda(S.type,S.mode,S.level);let t='',d='',mid='',ctlr='',cls=ph;
   if(ph==='pronti'){t=q;d=ins?'Guarda la TV.':'Preparati.';mid=pre(S.type)}
   else if(ph==='gioco'){t=q;const no=me.skip||lost>=2;mid=(ins?'':C.carta(S.type,S.card))+`<button class="buzz ${ins?'':'wide'}" id="buzz" ${no?'disabled':''}>${me.skip?'Salti questa carta':ZAP+'BUZZ!'}</button>`;
     if(ins)d='La carta è sulla TV.';if(host)ctlr='<button class="txt" data-a="pass">Nessuno la sa: scarta la carta</button>'}
@@ -122,19 +123,19 @@ function room(){const r=S.r,ph=S.phase,host=S.host===S.me,ins=S.mode==='insieme'
   const noTv=ins&&!S.screens;
   return `<section class="room"><div class="panel play ${cls}"><div class="bar"><span>Carta ${S.round}</span>${badge(S.type)}<button data-a="invite" aria-label="Invita gli amici, codice ${S.code}">${S.code}</button></div>
   <div class="msg" aria-live="assertive"><h2>${t}</h2><p>${d}</p>${ph==='esito'?`<p class="sol">${esc(S.sol)}</p>`:''}${noTv?`<p class="sol">La TV non è collegata: apri ${esc(location.host)}/tv e scrivi ${S.code}.</p>`:''}</div>${mid}<div class="ctl">${ctlr}</div></div>
-  <div class="side"><div class="panel"><div class="ph"><h2>Classifica</h2><span>${S.players.length} giocatori</span></div>${rank()}</div>
+  <div class="side"><div class="panel"><div class="ph"><h2>Classifica</h2><span>Livello ${C.LIVELLI[S.level-1]}</span></div>${rank()}</div>
   <div class="end">${host?`<button class="txt" data-a="reset">${ask==='reset'?'Tocca ancora: si azzera tutto':'Ricomincia da capo'}</button>`:''}<button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button></div></div></section>`}
 
 // ---- Schermo TV
 function tv(){const r=S.r,ph=S.phase;let m='',cls=ph;
   if(ph==='lobby')m=`<h2>Inquadra il codice per entrare</h2>${qr(link())}<p>oppure vai su ${esc(location.host)} e scrivi</p><p class="big">${S.code}</p>`;
-  else if(ph==='pronti')m=`${badge(S.type)}<h2>${C.domanda(S.type,S.mode)}</h2>${pre(S.type)}`;
-  else if(ph==='gioco')m=`<h2>${C.domanda(S.type,S.mode)}</h2>${C.carta(S.type,S.card)}`;
+  else if(ph==='pronti')m=`${badge(S.type)}<h2>${C.domanda(S.type,S.mode,S.level)}</h2>${pre(S.type)}`;
+  else if(ph==='gioco')m=`<h2>${C.domanda(S.type,S.mode,S.level)}</h2>${C.carta(S.type,S.card)}`;
   else if(ph==='risposta')m=`${av(P(r.id)||{name:r.name,look:r.look})}<h1>${esc(r.name)}</h1><p>La carta è coperta. ${S.type==='coordinazione'?'Fai la posizione!':'Rispondi a voce!'}</p>${clock()}`;
   else{const e=esito();cls=!r.id?'':r.ok||r.win?'si':'ko';m=r.win?`${C.cervello(4)}<h1>${e.t}</h1><p>${e.d}</p>`:`<h2>${e.t} ${esc(S.sol)}</h2>${C.carta(S.type,S.card,1,S.solv,S.mark)}<p>${e.d}</p>`}
   if(lost>=2)m='<h1>Collegamento perso</h1><p>Sto riprovando...</p>';
   const f=Math.min(3.8,84/(S.players.length*3.1));
-  return `<section class="tvs"><div class="tvm ${cls}">${m}</div><div class="tvp" style="--f:${f.toFixed(2)}vh"><div class="ph"><h2>${ph==='lobby'?'Giocatori':'Classifica'}</h2><span>${S.code}</span></div>${rank()}</div>${ph==='lobby'?'<button class="txt tvx" data-a="leave">Scollega</button>':''}</section>`}
+  return `<section class="tvs"><div class="tvm ${cls}">${m}</div><div class="tvp" style="--f:${f.toFixed(2)}vh"><div class="ph"><h2>${ph==='lobby'?'Giocatori':'Classifica'}</h2><span>${C.LIVELLI[S.level-1]} · ${S.code}</span></div>${rank()}</div>${ph==='lobby'?'<button class="txt tvx" data-a="leave">Scollega</button>':''}</section>`}
 
 function render(){const f=document.activeElement?document.activeElement.id:'';document.body.classList.toggle('tv',!!(S&&S.tv));
   app.innerHTML=S?S.tv?tv():S.phase==='lobby'?lobby():room():sess?'<section class="home"><p class="lead">Rientro nella stanza...</p></section>':home();
@@ -155,7 +156,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG')retur
   else if(a==='opentv')window.open('/tv?s='+S.code,'_blank');
   else if(a==='share'){try{if(navigator.share)await navigator.share({title:'iCORTEX pro',text:'Entra nella mia partita',url:link()});else{await navigator.clipboard.writeText(link());toast('Link copiato.')}}catch(x){if(x.name!=='AbortError')toast(link())}}
   else if(a==='pick'){const o=S.opts;if(!o)return;if(!o.n)return act('answer',{value:v});const i=sel.indexOf(v);if(i>=0)sel.splice(i,1);else if(sel.length<o.n)sel.push(v);if(sel.length===o.n)act('answer',{value:sel.slice()});render()}
-  else if(a==='judge'||a==='fix')act(a,{ok:v==='1'});else if(a==='mode')act('mode',{mode:v});else if(a==='secs')act('secs',{secs:+v});else if(a==='discard')act('discard',{card:v});
+  else if(a==='judge'||a==='fix')act(a,{ok:v==='1'});else if(a==='mode')act('mode',{mode:v});else if(a==='level')act('level',{level:+v});else if(a==='secs')act('secs',{secs:+v});else if(a==='discard')act('discard',{card:v});
   else if(a==='start'||a==='next'||a==='pass')act(a);else if(a==='peek'){peek=S.round;render()}else if(a==='reset1')act('reset');
   else if(a==='kick'){if(ask===v){ask='';act('kick',{id:v})}else{ask=v;toast('Tocca ancora × per togliere '+P(v).name+'.')}}
   else if(a==='reset'){if(ask==='reset'){ask='';act('reset')}else{ask='reset';render()}}

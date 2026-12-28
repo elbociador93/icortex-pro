@@ -47,7 +47,7 @@ ol.rank{list-style:none;margin:0;padding:0}.rank li{display:flex;align-items:cen
 .hand{display:flex;flex-wrap:wrap;margin-top:5px}.chip{width:27px;height:27px;border-radius:7px;display:grid;place-items:center;color:#1b2023;margin-right:5px}.chip svg{width:18px}
 .brain{width:46px;flex:none;margin-left:8px}.rm{width:44px;font-size:22px;color:var(--muted);margin-right:-12px}
 .modes{display:grid;grid-gap:10px}.modes button{text-align:left;padding:14px 16px;border:2px solid var(--line);border-radius:14px;font-weight:400;color:var(--muted)}.modes b{display:block;color:var(--text);font-size:18px}.modes .on{border-color:var(--lime);background:#232b1d}
-.stack{display:grid;grid-gap:12px}.chips{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:8px}.chips button{border:1px solid var(--line);border-radius:10px;font-weight:600}.chips .on{background:var(--lime);border-color:var(--lime);color:var(--dark)}
+.stack{display:grid;grid-gap:12px}.chips{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:8px}.chips.quattro{grid-template-columns:1fr 1fr}.chips button{border:1px solid var(--line);border-radius:10px;font-weight:600}.chips .on{background:var(--lime);border-color:var(--lime);color:var(--dark)}
 .stack ol{margin:0;padding-left:22px}.stack li{margin:4px 0}.tvok{color:var(--lime);font-weight:700}
 .scarta{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));grid-gap:8px}.scarta button{border-radius:12px;color:#1b2023;font-weight:700;padding:10px 4px;font-size:14px;display:grid;justify-items:center}.scarta svg{width:30px}
 .side{display:grid;grid-gap:16px;align-content:start}.end{display:flex;flex-wrap:wrap;justify-content:center}

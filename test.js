@@ -1,21 +1,21 @@
 const A = require('assert'), G = require('./gioco'), P = require('./prove'), { OGG } = require('./public/oggetti');
 (async () => {
-  // --- Le prove: 400 carte per tipo, ognuna con una sola soluzione
+  // --- Le prove: 250 carte per tipo e livello, ognuna con una sola soluzione
   const conta = a => a.reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {});
-  for (const t of P.TIPI) for (let i = 0; i < 400; i++) {
-    const c = { type: t, ...P.PROVE[t]('distanza') }, p = c.pub;
+  for (const l of [1, 2, 3, 4]) for (const t of P.TIPI) for (let i = 0; i < 250; i++) {
+    const c = { type: t, ...P.PROVE[t]('distanza', l) }, p = c.pub;
     A(P.giusta(c, c.sol), t); A(c.text);
     if (c.opts.kind === 'testo' || c.opts.kind === 'oggetti') { A.equal(new Set(c.opts.list).size, c.opts.list.length); A.equal(c.opts.list.filter(x => P.giusta(c, x)).length, 1); }
-    if (t === 'memoria') A(!P.giusta(c, c.opts.list.filter(x => !c.sol.includes(x)).slice(0, 5)));
+    if (t === 'memoria') A(!P.giusta(c, c.opts.list.filter(x => !c.sol.includes(x)).slice(0, c.sol.length)));
     if (t === 'doppione') { const n = conta(p.items.map(x => x.k)); A.deepEqual(Object.keys(n).filter(k => n[k] > 1), [c.sol]); A.equal(n[c.sol], 2); }
     if (t === 'frequenza') { const n = conta(p.items.map(x => x.k)); A(Object.keys(n).every(k => k === c.sol || n[k] < n[c.sol])); }
-    if (t === 'colori') { const H = { ROSSO: '#d92b2b', BLU: '#2457d6', VERDE: '#1f9d48', GIALLO: '#dba800', VIOLA: '#7d3bd1', ARANCIO: '#f07c13', ROSA: '#f062a8', NERO: '#1b1b1b' }; A.deepEqual(p.items.filter(x => H[x.w] === x.c).map(x => x.w), [c.sol]); }
+    if (t === 'colori') { const H = { ROSSO: '#d92b2b', BLU: '#2457d6', VERDE: '#1f9d48', GIALLO: '#dba800', VIOLA: '#7d3bd1', ARANCIO: '#f07c13', ROSA: '#f062a8', NERO: '#1b1b1b', MARRONE: '#8a4b1f', GRIGIO: '#8b9196' }; A.deepEqual(p.items.filter(x => H[x.w] === x.c).map(x => x.w), [c.sol]); }
     if (t === 'labirinto') {
       const N = p.n, seen = new Set([p.start * N]);
       for (const c0 of seen) { if (p.cells[c0] & 1) seen.add(c0 + 1); if (p.cells[c0] & 2) seen.add(c0 + N); if (c0 % N && p.cells[c0 - 1] & 1) seen.add(c0 - 1); if (c0 >= N && p.cells[c0 - N] & 2) seen.add(c0 - N); }
       const ok = p.exits.map(e => e.s === 't' ? e.p : e.s === 'b' ? (N - 1) * N + e.p : e.p * N + N - 1).map((x, j) => seen.has(x) ? 'ABCD'[j] : '').join(''); A.equal(ok, c.sol);
     }
-    if (t === 'logica') { A.equal(new Set(p.o.map(x => JSON.stringify(x))).size, 4); A.deepEqual(p.o['ABCD'.indexOf(c.sol)], c.mark.g); }
+    if (t === 'logica') { A.equal(new Set(p.o.map(x => JSON.stringify(x))).size, l === 4 ? 6 : 4); A.deepEqual(p.o['ABCDEF'.indexOf(c.sol)], c.mark.g); }
   }
   let last = null; for (let i = 0; i < 500; i++) { const c = P.carta('insieme', last); A.notEqual(c.type, last); last = c.type; }
 
@@ -24,7 +24,7 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
     const h = G.create('Marco'), c = h.code, ps = [h]; for (let i = 1; i < n; i++) ps.push(G.join(c, 'G' + i));
     const room = G.rooms.get(c), act = (i, a) => G.act(c, ps[i].token, { round: room.round, ...a }), see = t => G.state(c, t, 0);
     act(0, { type: 'mode', mode });
-    const card = t => { room.card = { type: t, ...P.PROVE[t](mode) }; room.phase = 'gioco'; room.deadline = 0; };
+    const card = t => { room.card = { type: t, ...P.PROVE[t](mode, room.level) }; room.phase = 'gioco'; room.deadline = 0; };
     return { room, act, see, ps, c, card, pl: i => room.players.find(p => p.token === ps[i].token) };
   };
   // Insieme, 14 giocatori
@@ -51,7 +51,8 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
   act(0, { type: 'reset' }); A.equal(room.phase, 'lobby'); A(room.players.every(p => !p.pieces && !p.cards.length));
   // A distanza, in due
   ({ room, act, see, ps, card, pl } = g = setup('distanza', 2));
-  act(0, { type: 'start' }); card('colori'); s = await see(ps[1].token); A(s.card); A(!JSON.stringify(s).includes('"sol"'));
+  act(0, { type: 'level', level: 4 }); A.throws(() => act(1, { type: 'level', level: 1 }), /creato/); A.throws(() => act(0, { type: 'level', level: 9 }), /Livello/);
+  act(0, { type: 'start' }); act(0, { type: 'level', level: 1 }); A.equal(room.level, 4); card('colori'); s = await see(ps[1].token); A(s.card); A(!JSON.stringify(s).includes('"sol"'));
   act(1, { type: 'buzz' }); A(!(await see(ps[0].token)).opts); A(!(await see(ps[0].token)).card); A((await see(ps[1].token)).opts);
   act(0, { type: 'answer', value: room.card.sol }); A.equal(room.phase, 'risposta'); act(0, { type: 'judge', ok: true }); A.equal(room.phase, 'risposta');
   act(1, { type: 'answer', value: 'X' }); A.equal(room.r.ok, false); A.deepEqual(pl(0).cards, ['colori']); A.equal(pl(1).skip, 0); // in due va all'altro
