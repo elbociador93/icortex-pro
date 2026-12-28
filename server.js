@@ -2,7 +2,9 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const G = require('./gioco');
 const PORT = +process.env.PORT || 3000;
-const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/qrcode.js': ['qrcode.js', 'text/javascript; charset=utf-8'] };
+const HTML = ['index.html', 'text/html; charset=utf-8'], JS = 'text/javascript; charset=utf-8';
+const FILES = { '/': HTML, '/tv': HTML, '/stile.css': ['stile.css', 'text/css; charset=utf-8'] };
+for (const f of ['qrcode.js', 'oggetti.js', 'carte.js', 'app.js']) FILES['/' + f] = [f, JS];
 const send = (res, code, body) => { if (res.destroyed || res.headersSent) return; res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 const bad = m => Object.assign(new Error(m), { user: true });
 const body = req => new Promise((ok, no) => {
@@ -24,6 +26,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/state') return send(res, 200, await G.state(b.code, b.token, b.v, 20000, stop => res.on('close', stop)));
     if (u.pathname === '/api/create') return send(res, 200, G.create(b.name));
     if (u.pathname === '/api/join') return send(res, 200, G.join(b.code, b.name));
+    if (u.pathname === '/api/screen') return send(res, 200, G.screen(b.code));
     if (u.pathname === '/api/act') { G.act(b.code, b.token, b); return send(res, 200, { ok: true }); }
     send(res, 404, { error: 'Pagina non trovata.' });
   } catch (e) {

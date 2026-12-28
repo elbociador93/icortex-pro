@@ -1,29 +1,63 @@
-const A = require('assert'), G = require('./gioco');
+const A = require('assert'), G = require('./gioco'), P = require('./prove'), { OGG } = require('./public/oggetti');
 (async () => {
-  const h = G.create('Marco'), c = h.code, ps = [];
-  for (let i = 1; i <= 24; i++) ps.push(G.join(c, 'G' + i));
-  const see = t => G.state(c, t, 0), room = G.rooms.get(c), sc = n => room.players.find(p => p.name === n).score;
-  A.equal((await see(h.token)).players.length, 25);                       // più di 10 giocatori
-  A.throws(() => G.join(c, 'g1'), /già/); A.throws(() => G.join('ZZZ', 'x'), /non trovata/);
-  const act = (t, a) => G.act(c, t, a);
-  act(ps[0].token, { type: 'buzz', round: 1 }); act(ps[1].token, { type: 'buzz', round: 1 });
-  let s = await see(h.token); A.equal(s.r.name, 'G1'); A.equal(s.phase, 'answer'); A(s.r.left > 9000); // vale il primo
-  A.throws(() => act(ps[0].token, { type: 'judge', ok: true, round: 1 }), /creato/);
-  act(h.token, { type: 'judge', ok: true, round: 1 }); act(h.token, { type: 'judge', ok: true, round: 1 }); A.equal(sc('G1'), 1); // doppio tocco: un punto solo
-  act(h.token, { type: 'fix', ok: false, round: 1 }); A.equal(sc('G1'), 0); act(h.token, { type: 'fix', ok: true, round: 1 }); A.equal(sc('G1'), 1);
-  act(ps[2].token, { type: 'buzz', round: 1 }); A.equal(room.phase, 'result');
-  act(h.token, { type: 'next', round: 1 }); act(h.token, { type: 'next', round: 1 }); A.equal(room.round, 2);
-  act(ps[2].token, { type: 'buzz', round: 1 }); A.equal(room.phase, 'open');       // tocco in ritardo ignorato
-  act(ps[2].token, { type: 'buzz', round: 2 }); act(h.token, { type: 'judge', ok: false, round: 2 });
-  act(ps[3].token, { type: 'buzz', round: 2 }); A.equal(room.phase, 'result'); A.equal(sc('G3'), 0); // sbagliata: turno finito
-  act(h.token, { type: 'next', round: 2 }); act(ps[4].token, { type: 'buzz', round: 3 }); G.tick(Date.now() + 10001);
-  A.equal(room.phase, 'result'); A.equal(room.r.late, true);                       // tempo scaduto
-  act(h.token, { type: 'next', round: 3 }); act(h.token, { type: 'secs', secs: 0 }); act(ps[5].token, { type: 'buzz', round: 4 });
-  G.tick(Date.now() + 11000); A.equal(room.phase, 'answer');                       // senza tempo
-  act(ps[5].token, { type: 'leave' }); A.equal(room.phase, 'result');
-  const w = G.state(c, ps[0].token, room.v, 5000), t = Date.now(); act(h.token, { type: 'next', round: 4 }); s = await w; A.equal(s.round, 5); A(Date.now() - t < 50);
-  const k = G.state(c, ps[6].token, room.v, 5000); act(h.token, { type: 'kick', id: room.players.find(p => p.name === 'G7').id }); await A.rejects(k, /Non fai più/);
-  act(h.token, { type: 'reset' }); A(room.players.every(p => !p.score));
-  act(h.token, { type: 'leave' }); A.equal(room.hostId, room.players[0].id);
-  console.log('Tutte le prove superate.');
+  // --- Le prove: 400 carte per tipo, ognuna con una sola soluzione
+  const conta = a => a.reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {});
+  for (const t of P.TIPI) for (let i = 0; i < 400; i++) {
+    const c = { type: t, ...P.PROVE[t]('distanza') }, p = c.pub;
+    A(P.giusta(c, c.sol), t); A(c.text);
+    if (c.opts.kind === 'testo' || c.opts.kind === 'oggetti') { A.equal(new Set(c.opts.list).size, c.opts.list.length); A.equal(c.opts.list.filter(x => P.giusta(c, x)).length, 1); }
+    if (t === 'memoria') A(!P.giusta(c, c.opts.list.filter(x => !c.sol.includes(x)).slice(0, 5)));
+    if (t === 'doppione') { const n = conta(p.items.map(x => x.k)); A.deepEqual(Object.keys(n).filter(k => n[k] > 1), [c.sol]); A.equal(n[c.sol], 2); }
+    if (t === 'frequenza') { const n = conta(p.items.map(x => x.k)); A(Object.keys(n).every(k => k === c.sol || n[k] < n[c.sol])); }
+    if (t === 'colori') { const H = { ROSSO: '#d92b2b', BLU: '#2457d6', VERDE: '#1f9d48', GIALLO: '#dba800', VIOLA: '#7d3bd1', ARANCIO: '#f07c13', ROSA: '#f062a8', NERO: '#1b1b1b' }; A.deepEqual(p.items.filter(x => H[x.w] === x.c).map(x => x.w), [c.sol]); }
+    if (t === 'labirinto') {
+      const N = p.n, seen = new Set([p.start * N]);
+      for (const c0 of seen) { if (p.cells[c0] & 1) seen.add(c0 + 1); if (p.cells[c0] & 2) seen.add(c0 + N); if (c0 % N && p.cells[c0 - 1] & 1) seen.add(c0 - 1); if (c0 >= N && p.cells[c0 - N] & 2) seen.add(c0 - N); }
+      const ok = p.exits.map(e => e.s === 't' ? e.p : e.s === 'b' ? (N - 1) * N + e.p : e.p * N + N - 1).map((x, j) => seen.has(x) ? 'ABCD'[j] : '').join(''); A.equal(ok, c.sol);
+    }
+    if (t === 'logica') { A.equal(new Set(p.o.map(x => JSON.stringify(x))).size, 4); A.deepEqual(p.o['ABCD'.indexOf(c.sol)], c.mark.g); }
+  }
+  let last = null; for (let i = 0; i < 500; i++) { const c = P.carta('insieme', last); A.notEqual(c.type, last); last = c.type; }
+
+  // --- Regole
+  const setup = (mode, n) => {
+    const h = G.create('Marco'), c = h.code, ps = [h]; for (let i = 1; i < n; i++) ps.push(G.join(c, 'G' + i));
+    const room = G.rooms.get(c), act = (i, a) => G.act(c, ps[i].token, { round: room.round, ...a }), see = t => G.state(c, t, 0);
+    act(0, { type: 'mode', mode });
+    const card = t => { room.card = { type: t, ...P.PROVE[t](mode) }; room.phase = 'gioco'; room.deadline = 0; };
+    return { room, act, see, ps, c, card, pl: i => room.players.find(p => p.token === ps[i].token) };
+  };
+  // Insieme, 14 giocatori
+  let g = setup('insieme', 14), { room, act, see, ps, card, pl } = g;
+  A.throws(() => act(0, { type: 'start' }), /TV/); const tv = G.screen(g.c); A.throws(() => act(1, { type: 'start' }), /creato/);
+  act(0, { type: 'start' }); A.equal(room.phase, 'pronti'); act(3, { type: 'buzz' }); A.equal(room.phase, 'pronti');
+  let s = await see(tv.token); A(s.type && !s.card); G.tick(Date.now() + 3100); A.equal(room.phase, 'gioco');
+  card('memoria'); A((await see(tv.token)).card); A(!(await see(ps[1].token)).card); // la carta è solo sulla TV
+  act(3, { type: 'buzz' }); act(4, { type: 'buzz' }); A.equal(room.r.name, 'G3');
+  s = await see(tv.token); A(!s.card && !s.sol); A(!(await see(ps[3].token)).sol); A((await see(ps[0].token)).sol); // coperta; soluzione solo al giudice
+  A.throws(() => act(3, { type: 'judge', ok: true }), /creato/);
+  act(0, { type: 'judge', ok: false }); A.equal(pl(3).skip, 2); act(0, { type: 'fix', ok: true }); A.deepEqual(pl(3).cards, ['memoria']); A.equal(pl(3).skip, 0);
+  act(0, { type: 'fix', ok: true }); A.equal(pl(3).cards.length, 1);
+  act(0, { type: 'next' }); A.equal(room.round, 2); act(0, { type: 'next', round: 1 }); A.equal(room.round, 2);
+  card('memoria'); act(3, { type: 'buzz' }); act(0, { type: 'judge', ok: true }); A.equal(pl(3).pieces, 1); A.equal(pl(3).cards.length, 0);
+  act(0, { type: 'fix', ok: false }); A.equal(pl(3).pieces, 0); A.deepEqual(pl(3).cards, ['memoria']);
+  act(0, { type: 'next' }); card('colori'); act(3, { type: 'buzz' }); A.equal(room.phase, 'gioco'); A((await see(ps[3].token)).players[3].skip); // salta una carta
+  act(0, { type: 'pass' }); A.equal(room.phase, 'esito'); act(0, { type: 'next' }); card('colori'); act(3, { type: 'buzz' }); A.equal(room.phase, 'risposta'); act(0, { type: 'judge', ok: true });
+  for (const t of ['doppione', 'logica', 'frequenza']) { act(0, { type: 'next' }); card(t); act(3, { type: 'buzz' }); act(0, { type: 'judge', ok: true }); }
+  A.equal(room.r.discard, pl(3).id); A.throws(() => act(0, { type: 'next' }), /scartare/); act(3, { type: 'discard', card: 'logica' }); A.equal(pl(3).cards.length, 4);
+  act(0, { type: 'next' }); card('dettaglio'); act(3, { type: 'buzz' }); act(0, { type: 'judge', ok: true }); A.equal(pl(3).pieces, 1);
+  pl(3).pieces = 3; act(0, { type: 'next' }); card('dettaglio'); act(3, { type: 'buzz' }); act(0, { type: 'judge', ok: true }); A.equal(room.r.win, pl(3).id);
+  act(0, { type: 'next' }); A.equal(room.phase, 'esito'); act(0, { type: 'fix', ok: false }); A.equal(room.r.win, null); act(0, { type: 'fix', ok: true }); A(room.r.win);
+  act(0, { type: 'reset' }); A.equal(room.phase, 'lobby'); A(room.players.every(p => !p.pieces && !p.cards.length));
+  // A distanza, in due
+  ({ room, act, see, ps, card, pl } = g = setup('distanza', 2));
+  act(0, { type: 'start' }); card('colori'); s = await see(ps[1].token); A(s.card); A(!JSON.stringify(s).includes('"sol"'));
+  act(1, { type: 'buzz' }); A(!(await see(ps[0].token)).opts); A(!(await see(ps[0].token)).card); A((await see(ps[1].token)).opts);
+  act(0, { type: 'answer', value: room.card.sol }); A.equal(room.phase, 'risposta'); act(0, { type: 'judge', ok: true }); A.equal(room.phase, 'risposta');
+  act(1, { type: 'answer', value: 'X' }); A.equal(room.r.ok, false); A.deepEqual(pl(0).cards, ['colori']); A.equal(pl(1).skip, 0); // in due va all'altro
+  G.tick(Date.now() + 7100); A.equal(room.phase, 'pronti'); card('coordinazione'); act(1, { type: 'buzz' }); act(1, { type: 'answer', value: room.card.sol }); A.equal(room.r.ok, true);
+  act(0, { type: 'next' }); card('memoria'); act(0, { type: 'buzz' }); G.tick(Date.now() + 15100); A.equal(room.r.late, true);
+  act(0, { type: 'next' }); card('memoria'); act(1, { type: 'buzz' }); act(1, { type: 'leave' }); A.equal(room.phase, 'esito'); A.equal(room.players.length, 1);
+  const w = G.state(g.c, ps[0].token, room.v, 5000), t0 = Date.now(); G.join(g.c, 'Nuovo'); await w; A(Date.now() - t0 < 50);
+  A(Object.keys(OGG).length > 30); console.log('Tutte le prove superate.'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
