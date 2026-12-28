@@ -2,7 +2,7 @@
 
 Gioco di prove mentali e riflessi, dal telefono e senza account. Il primo che preme BUZZ! risponde; vince chi completa per primo un cervello di 4 pezzi.
 
-- **Tutti insieme:** la carta si vede solo sulla TV (`/tv`), si risponde a voce e giudica chi ha creato la partita.
+- **Tutti insieme:** la TV apre `/tv` e mostra il QR; il primo che entra fa da giudice. La carta si vede solo sulla TV, si risponde a voce e giudica chi ha creato la partita.
 - **A distanza:** ognuno vede la carta sul suo schermo e risponde toccando.
 
 File:

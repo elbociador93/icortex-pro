@@ -2,8 +2,8 @@
 const { randomInt, randomBytes } = require('crypto');
 const { carta, giusta, nome, lista } = require('./prove');
 
-const rooms = new Map();
-const ONLINE_MS = 12000, HOST_MS = 90000, IDLE_MS = 24 * 3600e3, PRONTI_MS = 3000, PEZZI = 4, MANO = 4, TEMPI = [10, 15, 20, 30, 45, 0];
+const rooms = new Map(), moved = new Map(); // moved: vecchio codice di una TV passata a un'altra stanza -> codice nuovo
+const ONLINE_MS = 12000, HOST_MS = 90000, IDLE_MS = 24 * 3600e3, VIA_MS = 30 * 60e3, PRONTI_MS = 3000, PEZZI = 4, MANO = 4, TEMPI = [10, 15, 20, 30, 45, 0];
 const err = m => { throw Object.assign(new Error(m), { user: true }); };
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -23,28 +23,31 @@ function addPlayer(room, name) {
     return same;
   }
   const p = { id: 'p' + (++room.n), token: token(), name, look: room.n - 1, cards: [], pieces: 0, skip: 0, seen: Date.now(), open: 0, on: true };
-  room.players.push(p); bump(room);
+  room.players.push(p); if (!byId(room, room.hostId)) room.hostId = p.id; // il primo che entra fa da giudice
+  bump(room);
   return p;
 }
-function create(name) {
+function nuova() {
   const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let code; do { code = Array.from({ length: 6 }, () => abc[randomInt(abc.length)]).join(''); } while (rooms.has(code));
   const room = { code, v: 1, n: 0, players: [], screens: [], waiters: new Set(), hostId: null, mode: 'insieme', level: 2, secs: 15, phase: 'lobby', round: 0, card: null, r: null, deadline: 0, ready: new Set(), touched: Date.now() };
-  const p = addPlayer(room, name);
-  room.hostId = p.id; rooms.set(code, room);
-  return { code, token: p.token };
+  return room;
 }
-const getRoom = code => rooms.get(String(code || '').toUpperCase().trim()) || err('Stanza non trovata. Controlla il codice.');
-function join(code, name) { const room = getRoom(code), p = addPlayer(room, name); return { code: room.code, token: p.token }; }
+function create(name) { const room = nuova(), p = addPlayer(room, name); rooms.set(room.code, room); return { code: room.code, token: p.token }; }
+// La TV apre la stanza da sola e mostra il QR.
+function createTv() { const room = nuova(); rooms.set(room.code, room); return screen(room.code); }
+const getRoom = c => { const code = String(c || '').toUpperCase().trim(); return rooms.get(code) || rooms.get(moved.get(code)); };
+const stanza = code => getRoom(code) || err('Stanza non trovata. Controlla il codice.');
+function join(code, name) { const room = stanza(code), p = addPlayer(room, name); return { code: room.code, token: p.token }; }
 function screen(code) {
-  const room = getRoom(code);
+  const room = stanza(code);
   if (room.screens.length >= 10) err('Ci sono già troppi schermi collegati.');
   const s = { id: 'tv', tv: true, token: token(), seen: Date.now(), open: 0, on: true };
   room.screens.push(s); bump(room);
   return { code: room.code, token: s.token, tv: true };
 }
 function auth(code, tok) {
-  const room = getRoom(code), p = room.players.find(x => x.token === tok) || room.screens.find(x => x.token === tok);
+  const room = stanza(code), p = room.players.find(x => x.token === tok) || room.screens.find(x => x.token === tok);
   if (!p) err('Non fai più parte di questa stanza.');
   p.seen = room.touched = Date.now();
   if (!p.on) { p.on = true; bump(room); }
@@ -91,10 +94,14 @@ function finish(room, ok, late = false) {
   apply(room, ok); esito(room);
 }
 function nobody(room) { room.r = { id: null }; esito(room); }
+const azzera = room => { room.players.forEach(p => Object.assign(p, { cards: [], pieces: 0, skip: 0 })); room.ready.clear(); Object.assign(room, { phase: 'lobby', round: 0, card: null, r: null, deadline: 0 }); };
 function remove(room, id) {
   const p = byId(room, id); if (!p) return;
   room.players = room.players.filter(x => x !== p);
-  if (!room.players.length) { rooms.delete(room.code); bump(room); return; }
+  if (!room.players.length) { // resta aperta se c'è ancora la TV, pronta per altri giocatori
+    if (room.screens.some(s => online(s))) { azzera(room); room.hostId = null; } else rooms.delete(room.code);
+    bump(room); return;
+  }
   if (room.hostId === id) room.hostId = (room.players.find(x => online(x)) || room.players[0]).id;
   if (room.r && room.r.discard === id) room.r.discard = null;
   if (room.phase === 'risposta' && room.r.id === id) nobody(room); else { bump(room); controllaPronti(room); }
@@ -138,7 +145,13 @@ function act(code, tok, a) {
     case 'next': hostOnly(); if (!['attesa', 'esito'].includes(room.phase) || !now || (r && r.win)) return; // senza aspettare chi manca
       if (r && r.discard) { const p = byId(room, r.discard); if (p && online(p)) err(`${p.name} deve prima scartare una carta.`); if (p) p.cards.shift(); }
       newCard(room); return;
-    case 'reset': hostOnly(); room.players.forEach(p => Object.assign(p, { cards: [], pieces: 0, skip: 0 })); room.ready.clear(); Object.assign(room, { phase: 'lobby', round: 0, card: null, r: null, deadline: 0 }); bump(room); return;
+    case 'reset': hostOnly(); azzera(room); bump(room); return;
+    case 'host': hostOnly(); if (room.phase === 'lobby' && byId(room, a.id)) { room.hostId = a.id; bump(room); } return;
+    case 'linktv': { // il telefono scrive il codice che vede sulla TV: la TV passa in questa stanza
+      hostOnly(); const t = stanza(a.tv); if (t === room) return;
+      if (t.players.length || !t.screens.length) err('Questo non è il codice di una TV libera.');
+      room.screens.push(...t.screens); t.screens = []; rooms.delete(t.code); moved.set(t.code, room.code); bump(t); bump(room); controllaPronti(room); return;
+    }
     case 'kick': hostOnly(); if (a.id !== me.id) remove(room, a.id); return;
     case 'leave': remove(room, me.id); return;
     default: err('Azione sconosciuta.');
@@ -172,15 +185,19 @@ function state(code, tok, v, ms = 20000, onAbort = () => {}) {
     let ended = false, t; const end = () => { if (ended) return; ended = true; clearTimeout(t); room.waiters.delete(end); me.open--; me.seen = Date.now(); done(); };
     t = setTimeout(end, ms); room.waiters.add(end); onAbort(end);
   }).then(() => {
-    if (rooms.get(room.code) !== room) err('La stanza è stata chiusa.');
+    if (rooms.get(room.code) !== room) { if (getRoom(room.code)) return state(code, tok, 0); err('La stanza è stata chiusa.'); }
     if (me.token !== tok || !(me.tv ? room.screens : room.players).includes(me)) err('Non fai più parte di questa stanza.');
     return +v === room.v ? { same: true } : view(room, me);
   });
 }
 function tick(now = Date.now()) {
+  for (const [k, v] of moved) if (!rooms.has(v)) moved.delete(k);
   for (const room of rooms.values()) {
-    if (now - room.touched > IDLE_MS) { rooms.delete(room.code); bump(room); continue; }
+    const vuota = !room.players.length && !room.screens.some(s => online(s, now)) && now - room.touched > 10 * 60e3;
+    if (vuota || now - room.touched > IDLE_MS) { rooms.delete(room.code); bump(room); continue; }
     for (const p of [...room.players, ...room.screens]) if (p.on !== online(p, now)) { p.on = !p.on; bump(room); }
+    for (const p of [...room.players]) if (!p.open && now - p.seen > VIA_MS) remove(room, p.id); // chi manca da mezz'ora lascia il posto
+    if (rooms.get(room.code) !== room) continue;
     controllaPronti(room);
     room.screens = room.screens.filter(s => s.on || now - s.seen < 10 * 60e3);
     const h = byId(room, room.hostId);
@@ -191,4 +208,4 @@ function tick(now = Date.now()) {
     else if (room.phase === 'risposta') finish(room, false, true);
   }
 }
-module.exports = { rooms, create, join, screen, act, state, tick };
+module.exports = { rooms, create, createTv, join, screen, act, state, tick };

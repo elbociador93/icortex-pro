@@ -6,6 +6,7 @@ const TVURL=location.pathname==='/tv',KEY=TVURL?'tv':'sess';
 let S=null,sess=null,tab=TVURL?'tv':'crea',busy=false,until=0,total=0,lost=0,sound=store.get('mute')!=='1',lastTick=0,sent=-1,ask='',sel=[],peek=-1;
 try{sess=JSON.parse(store.get(KEY)||'null')}catch(e){}
 const urlCode=(new URLSearchParams(location.search).get('s')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+let invito=!TVURL&&urlCode; // arrivato con il QR: basta il nome
 if(urlCode){if(!TVURL)tab='entra';if(sess&&sess.code!==urlCode)sess=null}
 const COL=['#b8a2ec','#d6fb5a','#f4c6a1','#92d8da','#f2a4c2','#ffd15c','#8fb8ff','#9be3a5'];
 const ZAP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2 4 13.5h6L8.500 22 20 10.500h-6.500z"/></svg>';
@@ -51,7 +52,9 @@ function take(j){const o=S;S=j;until=j.left!=null?Date.now()+j.left:0;
   else if(!o)total=j.phase==='risposta'?j.secs*1000:j.left||0;
   render()}
 function closeAll(){[$('rules'),$('inv')].forEach(d=>{if(d.open)d.close()})}
-function quit(){sess=null;S=null;run++;if(ctl)ctl.abort();store.set(KEY,null);closeAll();render()}
+function quit(){sess=null;S=null;run++;if(ctl)ctl.abort();store.set(KEY,null);closeAll();if(TVURL)startTv();else render()}
+// Sulla TV non si scrive niente: la pagina apre da sola una stanza (o entra in quella del link) e mostra il QR.
+async function startTv(){let code=urlCode;while(!sess){render();try{sess=await api(code?'screen':'tv',{code});store.set(KEY,JSON.stringify(sess));history.replaceState(null,'','/tv')}catch(e){if(e.game)code='';await new Promise(r=>setTimeout(r,2000))}}S=null;listen();wake()}
 const wake=async()=>{try{if(sess&&!document.hidden&&navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sess){listen();wake()}});
 addEventListener('online',()=>{if(sess)listen()});
@@ -76,7 +79,7 @@ function elenco(){const m=mancano(),n=m.slice(0,4).map(p=>p.id===S.me?'tu':esc(p
 function pronto(host){const me=P(S.me);return `<button class="${me&&me.ready?'alt okk':'go'}" data-a="ready" data-v="${me&&me.ready?0:1}">${me&&me.ready?'Sei pronto. Tocca per annullare':'Pronto!'}</button><p class="wait">${elenco()}</p>`+(host&&me&&me.ready&&mancano().length?`<button class="txt" data-a="force">${ask==='force'?'Tocca ancora per partire':'Parti senza aspettare'}</button>`:'')}
 function rank(){const host=S.host===S.me;const l=S.players.slice().sort((a,b)=>b.pieces-a.pieces||b.cards.length-a.cards.length);
   return `<ol class="rank">${l.map(p=>{const n=[];if(p.id===S.host)n.push(S.mode==='insieme'?'Giudice':'Ha creato la partita');if(!p.on)n.push('Non collegato');if(p.skip&&!attende())n.push('Salta questa carta');if(attende())n.push(p.ready?'<b class="tvok">Pronto</b>':p.on?'Non ancora pronto':'');const k=n.filter(Boolean);
-    return `<li class="${p.on?'':'off'}">${av(p)}<span class="nm">${esc(p.name)}${p.id===S.me?' (tu)':''}${k.length?`<small>${k.join(' · ')}</small>`:''}${p.cards.length?`<span class="hand">${p.cards.map(chip).join('')}</span>`:''}</span>${C.cervello(p.pieces)}${host&&p.id!==S.me?`<button class="rm" data-a="kick" data-v="${p.id}" aria-label="Togli ${esc(p.name)}">×</button>`:''}</li>`}).join('')}</ol>`}
+    return `<li class="${p.on?'':'off'}">${av(p)}<span class="nm">${esc(p.name)}${p.id===S.me?' (tu)':''}${k.length?`<small>${k.join(' · ')}</small>`:''}${p.cards.length?`<span class="hand">${p.cards.map(chip).join('')}</span>`:''}</span>${C.cervello(p.pieces)}${host&&p.id!==S.me?`${S.phase==='lobby'?`<button class="txt" data-a="host" data-v="${p.id}">${S.mode==='insieme'?'Fai giudice':'Passa il comando'}</button>`:''}<button class="rm" data-a="kick" data-v="${p.id}" aria-label="Togli ${esc(p.name)}">×</button>`:''}</li>`}).join('')}</ol>`}
 // Testo dell'esito, uguale su telefoni e TV
 function esito(){const r=S.r,me=r.id===S.me,n=esc(r.name);
   if(!r.id)return{t:'Nessuna risposta',d:'La carta si scarta.'};
@@ -88,17 +91,24 @@ function esito(){const r=S.r,me=r.id===S.me,n=esc(r.name);
   return{t:r.ok?'Giusta!':r.late?'Tempo scaduto!':'Sbagliata!',d}}
 
 // ---- Ingresso
-function home(){const old=$('name'),oc=$('code'),n=esc(old?old.value:store.get('name')||''),c=esc(oc?oc.value:urlCode),b=(v,t)=>`<button type="button" data-a="tab" data-v="${v}" class="${tab===v?'on':''}" aria-pressed="${tab===v}">${t}</button>`;
-  return `<section class="home"><div><h1>La risposta?<span>Conquistala.</span></h1><p class="lead">${tab==='tv'?'Questo schermo mostrerà le carte a tutti.':'Tredici tipi di prove, un cervello da completare. Il primo che preme si prende la parola.'}</p></div>
-  <div class="panel"><div class="seg">${b('crea','Crea')}${b('entra','Entra')}${b('tv','Schermo TV')}</div>
-  <form id="f">${tab==='tv'?'':`<label>Il tuo nome<input id="name" maxlength="20" required autocomplete="nickname" value="${n}"></label>`}
+const tabs=()=>[['crea','Crea'],['entra','Entra'],['tv','Con la TV']].map(([v,t])=>`<button type="button" data-a="tab" data-v="${v}" class="${tab===v?'on':''}" aria-pressed="${tab===v}">${t}</button>`).join('');
+// Collegare una TV a una partita creata dal telefono: il codice si scrive qui, non sulla TV
+const tvForm=()=>`<ol><li>Sulla TV apri <b>${esc(location.host)}/tv</b></li><li>Scrivi qui il codice che vedi sulla TV.</li></ol><form id="ft" class="riga"><input id="tvcode" maxlength="6" required autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Codice della TV" value="${esc($('tvcode')?$('tvcode').value:'')}"><button class="go">Collega</button></form>`;
+function home(){if(TVURL)return '<section class="home"><div><h1>iCORTEX <span>Preparo la stanza...</span></h1></div></section>';
+  if(tab==='tv')return `<section class="home"><div><h1>Si gioca <span>sulla TV.</span></h1><p class="lead">Le carte si vedono sulla TV, i telefoni fanno da pulsante.</p></div><div class="panel stack"><div class="seg">${tabs()}</div>
+  <ol><li>Sul browser della TV apri <b>${esc(location.host)}/tv</b></li><li>Inquadra con il telefono il codice che compare.</li><li>Scrivi il tuo nome. Il primo che entra fa da giudice.</li></ol><button class="go" data-a="gotv">Usa questo schermo come TV</button></div></section>`;
+  const old=$('name'),oc=$('code'),n=esc(old?old.value:store.get('name')||''),c=esc(oc?oc.value:urlCode);
+  if(invito)return `<section class="home"><div><h1>Sei quasi <span>dentro.</span></h1><p class="lead">Stanza <b>${esc(invito)}</b></p></div><div class="panel"><form id="f" style="margin:0"><label>Il tuo nome<input id="name" maxlength="20" required autofocus autocomplete="nickname" value="${n}"></label><input id="code" type="hidden" value="${esc(invito)}"><button class="go" ${busy?'disabled':''}>${busy?'Un attimo...':'Entra'}</button></form><div class="end"><button class="txt" data-a="altra">Non è la tua stanza?</button></div></div></section>`;
+  return `<section class="home"><div><h1>La risposta?<span>Conquistala.</span></h1><p class="lead">Tredici tipi di prove, un cervello da completare. Il primo che preme si prende la parola.</p></div>
+  <div class="panel"><div class="seg">${tabs()}</div>
+  <form id="f"><label>Il tuo nome<input id="name" maxlength="20" required autocomplete="nickname" value="${n}"></label>
   ${tab==='crea'?'':`<label>Codice della stanza<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required value="${c}"></label>`}
-  <button class="go" ${busy?'disabled':''}>${busy?'Un attimo...':tab==='crea'?'Crea la partita':tab==='tv'?'Collega questo schermo':'Entra nella stanza'}</button></form></div></section>`}
+  <button class="go" ${busy?'disabled':''}>${busy?'Un attimo...':tab==='crea'?'Crea la partita':'Entra nella stanza'}</button></form></div></section>`}
 
 // ---- Sala d'attesa
 function lobby(){const host=S.host===S.me,ins=S.mode==='insieme',few=S.players.filter(p=>p.on).length<2,noTv=ins&&!S.screens,m=(v,t,d)=>`<button data-a="mode" data-v="${v}" class="${S.mode===v?'on':''}" aria-pressed="${S.mode===v}"><b>${t}</b>${d}</button>`;
-  const tv=!ins?'':`<div class="panel stack"><h3>La TV</h3>${S.screens?'<p class="tvok">Schermo collegato.</p>':`<ol><li>Sulla TV, o su un computer collegato alla TV, apri il browser.</li><li>Vai su <b>${esc(location.host)}/tv</b></li><li>Scrivi il codice <b>${S.code}</b></li></ol>`}<button class="alt" data-a="opentv">Apri lo schermo TV da questo dispositivo</button></div>`;
-  return `<section class="room"><div class="side"><div class="panel stack">${qr(link())}<p class="big">${S.code}</p><button class="go" data-a="share">Manda il link agli amici</button></div>
+  const tv=!ins?'':`<div class="panel stack"><h3>La TV</h3>${S.screens?'<p class="tvok">Schermo collegato.</p>':tvForm()+'<button class="txt" data-a="opentv">Questo dispositivo è collegato alla TV: apri qui lo schermo</button>'}</div>`;
+  return `<section class="room"><div class="side ${S.screens&&ins?'dopo':''}"><div class="panel stack">${qr(link())}<p class="big">${S.code}</p><button class="go" data-a="share">Manda il link agli amici</button></div>
   ${host?tv:''}</div><div class="side">${host?`<div class="panel stack"><h3>Come giocate?</h3><div class="modes">${m('insieme','Tutti insieme','Carte sulla TV, risposte a voce. Tu fai da giudice.')}${m('distanza','A distanza','Ognuno vede la carta sul suo schermo e risponde toccando.')}</div>
   <h3>Difficoltà</h3><div class="chips quattro">${C.LIVELLI.map((n,i)=>`<button data-a="level" data-v="${i+1}" class="${S.level===i+1?'on':''}" aria-pressed="${S.level===i+1}">${n}</button>`).join('')}</div>
   <h3>Tempo per rispondere</h3><div class="chips">${S.tempi.filter(s=>s||ins).map(s=>`<button data-a="secs" data-v="${s}" class="${S.secs===s?'on':''}" aria-pressed="${S.secs===s}">${s?s+' s':'Senza'}</button>`).join('')}</div>
@@ -133,13 +143,13 @@ function room(){if(S.phase==='attesa')return attesa();const r=S.r,ph=S.phase,hos
   if(lost>=2){t='Collegamento perso';d='Sto riprovando...'}
   const noTv=ins&&!S.screens;
   return `<section class="room"><div class="panel play ${cls}"><div class="bar"><span>Carta ${S.round}</span>${badge(S.type)}<button data-a="invite" aria-label="Invita gli amici, codice ${S.code}">${S.code}</button></div>
-  <div class="msg" aria-live="assertive"><h2>${t}</h2><p>${d}</p>${ph==='esito'?`<p class="sol">${esc(S.sol)}</p>`:''}${noTv?`<p class="sol">La TV non è collegata: apri ${esc(location.host)}/tv e scrivi ${S.code}.</p>`:''}</div>${mid}<div class="ctl">${ctlr}</div></div>
+  <div class="msg" aria-live="assertive"><h2>${t}</h2><p>${d}</p>${ph==='esito'?`<p class="sol">${esc(S.sol)}</p>`:''}${noTv?'<p class="sol">La TV non è collegata.</p>':''}</div>${noTv&&host?`<div class="ctl stack">${tvForm()}</div>`:''}${mid}<div class="ctl">${ctlr}</div></div>
   <div class="side"><div class="panel"><div class="ph"><h2>Classifica</h2><span>Livello ${C.LIVELLI[S.level-1]}</span></div>${rank()}</div>
   <div class="end">${host?`<button class="txt" data-a="reset">${ask==='reset'?'Tocca ancora: si azzera tutto':'Ricomincia da capo'}</button>`:''}<button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button></div></div></section>`}
 
 // ---- Schermo TV
 function tv(){const r=S.r,ph=S.phase;let m='',cls=ph;
-  if(ph==='lobby')m=`<h2>Inquadra il codice per entrare</h2>${qr(link())}<p>oppure vai su ${esc(location.host)} e scrivi</p><p class="big">${S.code}</p>`;
+  if(ph==='lobby')m=`<h2>Inquadra il codice con il telefono</h2>${qr(link())}<p>oppure vai su ${esc(location.host)} e scrivi</p><p class="big">${S.code}</p><p class="pr">${P(S.host)?S.players.filter(p=>p.on).length<2?'Entrate tutti: servono almeno 2 giocatori.':`Quando ci siete tutti, ${nomeDi(S.host)} tocca «Inizia la partita».`:'Il primo che entra fa da giudice.'}</p>`;
   else if(ph==='attesa')m=`<h1>Siete pronti?</h1><p>La carta si gira quando tutti toccano «Pronto!» sul telefono.</p><h2>${S.players.filter(p=>p.ready).length} di ${S.players.filter(p=>p.on).length}</h2><p>${elenco()}</p>`;
   else if(ph==='pronti')m=`${badge(S.type)}<h2>${C.domanda(S.type,S.mode,S.level)}</h2>${pre(S.type)}`;
   else if(ph==='gioco')m=`<h2>${C.domanda(S.type,S.mode,S.level)}</h2>${C.carta(S.type,S.card)}`;
@@ -147,20 +157,23 @@ function tv(){const r=S.r,ph=S.phase;let m='',cls=ph;
   else{const e=esito();cls=!r.id?'fine':r.ok||r.win?'si':'ko';m=r.win?`${C.cervello(4)}<h1>${e.t}</h1><p>${e.d}</p>`:`<h2>${e.t} ${esc(S.sol)}</h2>${C.carta(S.type,S.card,1,S.solv,S.mark)}<p>${e.d}</p><p class="pr">Tocca «Pronto!» · ${elenco()}</p>`}
   if(lost>=2)m='<h1>Collegamento perso</h1><p>Sto riprovando...</p>';
   const f=Math.min(3.8,84/(S.players.length*3.1));
-  return `<section class="tvs"><div class="tvm ${cls}">${m}</div><div class="tvp" style="--f:${f.toFixed(2)}vh"><div class="ph"><h2>${ph==='lobby'?'Giocatori':'Classifica'}</h2><span>${C.LIVELLI[S.level-1]} · ${S.code}</span></div>${rank()}</div>${ph==='lobby'?'<button class="txt tvx" data-a="leave">Scollega</button>':''}</section>`}
+  return `<section class="tvs"><div class="tvm ${cls}">${m}</div><div class="tvp" style="--f:${f.toFixed(2)}vh"><div class="ph"><h2>${ph==='lobby'?'Giocatori':'Classifica'}</h2><span>${C.LIVELLI[S.level-1]} · ${S.code}</span></div>${rank()}</div>${ac&&ac.state==='running'||!sound?'':'<button class="alt tvx" id="tvsuono" data-a="tvsuono">Attiva il suono della TV: premi OK</button>'}</section>`}
 
 function render(){const f=document.activeElement?document.activeElement.id:'';document.body.classList.toggle('tv',!!(S&&S.tv));
   app.innerHTML=S?S.tv?tv():S.phase==='lobby'?lobby():room():sess?'<section class="home"><p class="lead">Rientro nella stanza...</p></section>':home();
-  const el=f&&$(f);if(el&&el.tagName==='INPUT')el.focus();if($('inv').open)invite()}
-function invite(){$('invb').innerHTML=`${qr(link())}<p class="big">${S.code}</p><button class="go" data-a="share">Manda il link</button>${S.mode==='insieme'?`<p class="wait">Per la TV: ${esc(location.host)}/tv</p>`:''}`}
+  const el=f&&$(f);if(el&&el.tagName==='INPUT'){el.focus();try{el.setSelectionRange(99,99)}catch(e){}}else if($('tvsuono'))$('tvsuono').focus();if($('inv').open)invite()}
+function invite(){$('invb').innerHTML=`${qr(link())}<p class="big">${S.code}</p><button class="go" data-a="share">Manda il link</button>`}
 
 const buzz=()=>{if(!S||S.phase!=='gioco'||sent===S.round||$('buzz').disabled)return;const n=sent=S.round;$('buzz').classList.add('down');vib(40);act('buzz',{round:n}).then(()=>setTimeout(()=>{if(S&&S.phase==='gioco'&&S.round===n){sent=-1;if($('buzz'))$('buzz').classList.remove('down')}},1500))};
 app.addEventListener('pointerdown',e=>{if(e.target.closest('#buzz')&&e.button===0)buzz()});
-app.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const name=$('name')?$('name').value.trim():'',code=$('code')?$('code').value.trim():'';if(name)store.set('name',name);busy=true;render();
-  try{sess=await api(tab==='crea'?'create':tab==='tv'?'screen':'join',{name,code});store.set(KEY,JSON.stringify(sess));busy=false;sent=-1;S=null;history.replaceState(null,'',location.pathname);listen();wake()}catch(x){busy=false;render();toast(x.message)}});
+app.addEventListener('submit',async e=>{e.preventDefault();if(e.target.id==='ft'){const c=$('tvcode').value.trim();$('tvcode').blur();return act('linktv',{tv:c})}if(busy)return;const name=$('name')?$('name').value.trim():'',code=$('code')?$('code').value.trim():'';if(name)store.set('name',name);busy=true;render();
+  try{sess=await api(tab==='crea'&&!invito?'create':'join',{name,code});store.set(KEY,JSON.stringify(sess));busy=false;sent=-1;S=null;invito='';history.replaceState(null,'',location.pathname);listen();wake()}catch(x){busy=false;render();toast(x.message)}});
 document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG')return e.target.close();if(e.target.closest('#buzz'))return buzz();
   const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,v=b.dataset.v;
   if(a==='tab'){tab=v;render()}
+  else if(a==='gotv')location.href='/tv';else if(a==='altra'){invito='';render();if($('code'))$('code').value=''}
+  else if(a==='tvsuono'){unlock();setTimeout(()=>{play('ok');render()},150)}
+  else if(a==='host')act('host',{id:v})
   else if(a==='sound'){sound=!sound;store.set('mute',sound?null:'1');drawSound();if(sound){unlock();setTimeout(()=>play('ok'),60)}}
   else if(a==='test'){if(!sound){sound=true;store.set('mute',null);drawSound()}unlock();setTimeout(()=>play('buzz'),60)}
   else if(a==='rules')$('rules').showModal();else if(a==='close')b.closest('dialog').close();
@@ -177,5 +190,5 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG')retur
   else if(a==='reset'){if(ask==='reset'){ask='';act('reset')}else{ask='reset';render()}}
   else if(a==='leave'){if(S.tv||ask==='leave'){ask='';await act('leave');quit()}else{ask='leave';render()}}});
 $('prove').innerHTML=Object.keys(C.TIPI).map(t=>{const x=C.TIPI[t];return `<div>${chip(t)}<span><b>${x.n}.</b> ${x.v}${x.d?' A distanza: '+x.d.charAt(0).toLowerCase()+x.d.slice(1):''}</span></div>`}).join('');
-drawSound();render();if(sess){listen();wake()}
+drawSound();render();if(sess){listen();wake()}else if(TVURL)startTv();
 })();

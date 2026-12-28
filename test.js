@@ -59,6 +59,19 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
   pl(3).pieces = 3; act(0, { type: 'next' }); card('dettaglio'); act(3, { type: 'buzz' }); act(0, { type: 'judge', ok: true }); A.equal(room.r.win, pl(3).id);
   act(0, { type: 'next' }); A.equal(room.phase, 'esito'); act(0, { type: 'fix', ok: false }); A.equal(room.r.win, null); act(0, { type: 'fix', ok: true }); A(room.r.win);
   act(0, { type: 'reset' }); A.equal(room.phase, 'lobby'); A(room.players.every(p => !p.pieces && !p.cards.length));
+  // La TV apre la stanza, il primo che entra fa da giudice
+  { const t = G.createTv(), v = async () => G.state(t.code, t.token, 0); let z = await v(); A(z.tv && !z.host && z.phase === 'lobby');
+    const a = G.join(t.code, 'Primo'), b = G.join(t.code, 'Secondo'), R = G.rooms.get(t.code), id = n => R.players.find(p => p.name === n).id; A.equal(R.hostId, id('Primo'));
+    A.throws(() => G.act(t.code, b.token, { type: 'host', id: id('Secondo') }), /creato/); G.act(t.code, a.token, { type: 'host', id: id('Secondo') }); A.equal(R.hostId, id('Secondo'));
+    G.act(t.code, b.token, { type: 'start' }); A.equal(R.phase, 'attesa');
+    G.act(t.code, a.token, { type: 'leave' }); G.act(t.code, b.token, { type: 'leave' }); z = await v(); A.equal(z.phase, 'lobby'); A.equal(z.players.length, 0); // la TV resta pronta
+    G.join(t.code, 'Terzo'); A.equal(R.hostId, id('Terzo'));
+    // partita creata dal telefono: la TV passa nella sua stanza senza toccarla
+    const h = G.create('Tel'), t2 = G.createTv(), w = G.state(t2.code, t2.token, G.rooms.get(t2.code).v, 5000);
+    A.throws(() => G.act(h.code, h.token, { type: 'linktv', tv: t.code }), /libera/); G.act(h.code, h.token, { type: 'linktv', tv: t2.code.toLowerCase() });
+    z = await w; A.equal(z.code, h.code); A(z.tv); A.equal(G.rooms.get(h.code).screens.length, 1); A.equal((await G.state(t2.code, t2.token, 0)).code, h.code);
+    G.join(t2.code, 'Vecchio QR'); A.equal(G.rooms.get(h.code).players.length, 2);
+    G.tick(Date.now() + 31 * 60e3); A(!G.rooms.has(h.code) || !G.rooms.get(h.code).players.length); }
   // A distanza, in due
   ({ room, act, see, ps, card, pl } = g = setup('distanza', 2));
   act(0, { type: 'level', level: 4 }); A.throws(() => act(1, { type: 'level', level: 1 }), /creato/); A.throws(() => act(0, { type: 'level', level: 9 }), /Livello/);
@@ -70,7 +83,7 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
   act(0, { type: 'ready' }); act(0, { type: 'ready', round: 0 }); A.equal(room.phase, 'esito'); act(1, { type: 'ready' }); A.equal(room.phase, 'pronti'); card('coordinazione'); act(1, { type: 'buzz' }); act(1, { type: 'answer', value: room.card.sol }); A.equal(room.r.ok, true);
   act(0, { type: 'next' }); card('memoria'); act(0, { type: 'buzz' }); G.tick(Date.now() + 15100); A.equal(room.r.late, true);
   act(0, { type: 'next' }); card('memoria'); act(1, { type: 'buzz' }); act(1, { type: 'leave' }); A.equal(room.phase, 'esito'); A.equal(room.players.length, 1);
-  const x = G.join(g.c, 'Assente'); act(0, { type: 'ready' }); A.equal(room.phase, 'esito'); room.players[1].seen = 0; G.tick(); A.equal(room.phase, 'pronti'); // chi si scollega non blocca
+  const x = G.join(g.c, 'Assente'); act(0, { type: 'ready' }); A.equal(room.phase, 'esito'); room.players[1].seen = Date.now() - 13000; G.tick(); A.equal(room.phase, 'pronti'); // chi si scollega non blocca
   G.act(g.c, x.token, { type: 'leave' }); room.phase = 'esito'; room.r = { id: null };
   const w = G.state(g.c, ps[0].token, room.v, 5000), t0 = Date.now(); G.join(g.c, 'Nuovo'); await w; A(Date.now() - t0 < 50);
   A(Object.keys(OGG).length > 30); console.log('Tutte le prove superate.'); process.exit(0);

@@ -53,7 +53,8 @@ ol.rank{list-style:none;margin:0;padding:0}.rank li{display:flex;align-items:cen
 .stack{display:grid;grid-gap:12px}.chips{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:8px}.chips.quattro{grid-template-columns:1fr 1fr}.chips button{border:1px solid var(--line);border-radius:10px;font-weight:600}.chips .on{background:var(--lime);border-color:var(--lime);color:var(--dark)}
 .stack ol{margin:0;padding-left:22px}.stack li{margin:4px 0}.tvok{color:var(--lime);font-weight:700}
 .scarta{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));grid-gap:8px}.scarta button{border-radius:12px;color:#1b2023;font-weight:700;padding:10px 4px;font-size:14px;display:grid;justify-items:center}.scarta svg{width:30px}
-.side{display:grid;grid-gap:16px;align-content:start}.end{display:flex;flex-wrap:wrap;justify-content:center}
+.side{display:grid;grid-gap:16px;align-content:start}.side.dopo{order:2}
+.end{display:flex;flex-wrap:wrap;justify-content:center}
 dialog{width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--text);padding:0}dialog::backdrop{background:#080c0fd9}
 .dh{display:flex;justify-content:space-between;align-items:center;padding:16px 12px 6px 20px;position:sticky;top:0;background:var(--panel);z-index:1}.dh h2{font-size:26px}.dh button{width:44px;font-size:28px}
 .db{display:grid;grid-gap:18px;padding:6px 20px 20px}.db h3{font-size:19px;margin-bottom:5px}.db ol,.db ul{margin:0;padding-left:22px}.db li{margin:5px 0}
@@ -72,5 +73,6 @@ dialog{width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);border:1p
 .tvm .qr{max-width:46vh;width:46vh}.tvm p.big{color:var(--lime);font-size:11vh;line-height:1}
 .tvp{background:var(--panel);border-left:1px solid var(--line);padding:3vh 1.800vw;overflow:hidden}.tvp .ph h2{font-size:3.800vh}.tvp .ph span{font-size:2.400vh}
 .tvp .rank{font-size:var(--f,2.800vh)}.tvp .rank li{padding:.42em 0}.tvp .av{width:1.700em;height:1.700em;border-radius:.45em;margin-right:.5em}.tvp .nm small{font-size:.72em}.tvp .hand{margin-top:.15em}.tvp .chip{width:1.150em;height:1.150em;border-radius:.28em;margin-right:.2em}.tvp .chip svg{width:.8em}.tvp .brain{width:2em}
-.tvx{position:fixed;left:10px;bottom:6px;opacity:.6}
+.tvx{position:fixed;left:2vw;bottom:2vh;width:auto;font-size:2.400vh;border-color:var(--lime)}
+.riga{display:grid;grid-template-columns:1fr auto;grid-gap:8px;margin:0}.riga input{text-transform:uppercase;letter-spacing:.15em;font-weight:700}.rank .txt{font-size:14px;padding:4px 6px;margin-left:4px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
