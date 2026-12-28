@@ -1,4 +1,4 @@
-// Le dodici prove, in 4 livelli (1 Facile, 2 Medio, 3 Difficile, 4 Genio). Ogni carta è generata al momento: { type, pub: cosa si vede, opts: risposte da toccare, sol: soluzione, text: soluzione a parole, mark: cosa evidenziare }
+// Le tredici prove, in 4 livelli (1 Facile, 2 Medio, 3 Difficile, 4 Genio). Ogni carta è generata al momento: { type, pub: cosa si vede, opts: risposte da toccare, sol: soluzione, text: soluzione a parole, mark: cosa evidenziare }
 const { randomInt } = require('crypto');
 const { OGG } = require('./public/oggetti');
 const pick = a => a[randomInt(a.length)];
@@ -25,6 +25,12 @@ const TINTE = ['#16324a', '#ffd23f', '#f07c13', '#6cc4ee', '#1f9d48', '#f58fc0',
 const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return .3 * r + .59 * g + .11 * b; };
 const incrocia = (a, b, c, d) => { const o = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
 const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
+
+// Figure a linee per "Intruso": punti lungo il tratto, centrati, per confrontare due figure con qualsiasi rotazione.
+const campiona = p => { const o = []; for (let i = 1; i < p.length; i++) for (let k = 0; k < 3; k++) o.push([0, 1].map(j => p[i - 1][j] + (p[i][j] - p[i - 1][j]) * k / 3)); o.push(p[p.length - 1]); return o; };
+const centra = p => { const s = campiona(p), c = [0, 1].map(j => s.reduce((a, q) => a + q[j], 0) / s.length), r = Math.max(...p.map(q => Math.hypot(q[0] - c[0], q[1] - c[1]))); return p.map(q => q.map((v, j) => (v - c[j]) / r)); };
+const ruota = (p, g) => { const a = g * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return p.map(([x, y]) => [x * c - y * s, x * s + y * c]); };
+const lontane = (p, q) => { const a = campiona(p), b = campiona(q), m = (u, v) => Math.max(...u.map(x => Math.min(...v.map(y => Math.hypot(x[0] - y[0], x[1] - y[1]))))); let d = 9; for (let g = 0; g < 360; g += 10) { const r = ruota(b, g); d = Math.min(d, Math.max(m(a, r), m(r, a))); } return d; };
 
 const PROVE = {
   memoria(modo, l) {
@@ -140,6 +146,26 @@ const PROVE = {
       return { pub: { N, target, o }, opts: { kind: 'lettere', list: [...'ABCDEF'.slice(0, n)] }, sol, text: sol.join(' + '), mark: 1 };
     }
   },
+  // Figure uguali ma ruotate. Facile: l'intruso ha un angolo spostato. Dagli altri livelli è allo specchio.
+  intruso(modo, l) {
+    const n = per(l, 3, 3, 4, 5), m = per(l, 5, 6, 7, 8), H = Math.sqrt(3) / 2;
+    for (;;) {
+      const nodi = []; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) nodi.push([x + (y % 2) / 2, y * H]);
+      const p = [pick(nodi)], xy = v => ({ x: v[0], y: v[1] }); let inc = 0;
+      while (p.length < m) { // un punto alla volta: niente tratti troppo vicini e pochi incroci
+        const u = xy(p[p.length - 1]), S = p.slice(1).map((v, k) => [xy(p[k]), xy(v)]);
+        const v = shuffle(nodi.filter(x => !p.includes(x))).find(x => { const w = xy(x), c = S.filter(([a, b]) => incrocia(a, b, u, w)).length;
+          return inc + c <= (l > 2 ? 2 : 1) && p.slice(0, -1).every(o => distSeg(xy(o), u, w) >= .4) && S.every(([a, b]) => distSeg(w, a, b) >= .4); });
+        if (!v) break;
+        inc += S.filter(([a, b]) => incrocia(a, b, u, xy(v))).length; p.push(v);
+      }
+      if (p.length < m) continue;
+      const a = centra(p), q = l === 1 ? p.map((v, i) => i === m - 1 ? pick(nodi.filter(x => !p.includes(x))) : v) : p.map(([x, y]) => [-x, y]), b = centra(q);
+      if (lontane(a, b) < per(l, .42, .32, .27, .24)) continue; // la differenza deve vedersi
+      const base = randomInt(360), g = shuffle([...Array(n).keys()]).map(i => base + i * 360 / n + rnd(-12, 12)), k = randomInt(n);
+      return { pub: { items: g.map((r, i) => ruota(i === k ? b : a, r).map(v => v.map(z => +z.toFixed(3)))) }, opts: { kind: 'testo', list: [...'ABCDE'.slice(0, n)] }, sol: 'ABCDE'[k], text: 'L\'intruso è ' + 'ABCDE'[k], mark: 1 };
+    }
+  },
   animale(modo, l) {
     const n = per(l, 3, 4, 6, 9), a = shuffle(ANIMALI).slice(0, n);
     let bg, fg; do { bg = shuffle(TINTE).slice(0, n); fg = shuffle(bg); } while (bg.some((c, i) => c === fg[i] || Math.abs(lum(c) - lum(fg[i])) < 45));
@@ -164,4 +190,4 @@ function giusta(c, a) {
   if (c.opts.kind === 'sequenza') return Array.isArray(a) && a.length === c.sol.length && a.every((x, i) => x === c.sol[i]);
   return a === c.sol;
 }
-module.exports = { PROVE, TIPI, carta, giusta, nome, lista };
+module.exports = { lontane, PROVE, TIPI, carta, giusta, nome, lista };

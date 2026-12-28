@@ -89,7 +89,7 @@ function esito(){const r=S.r,me=r.id===S.me,n=esc(r.name);
 
 // ---- Ingresso
 function home(){const old=$('name'),oc=$('code'),n=esc(old?old.value:store.get('name')||''),c=esc(oc?oc.value:urlCode),b=(v,t)=>`<button type="button" data-a="tab" data-v="${v}" class="${tab===v?'on':''}" aria-pressed="${tab===v}">${t}</button>`;
-  return `<section class="home"><div><h1>La risposta?<span>Conquistala.</span></h1><p class="lead">${tab==='tv'?'Questo schermo mostrerà le carte a tutti.':'Dodici tipi di prove, un cervello da completare. Il primo che preme si prende la parola.'}</p></div>
+  return `<section class="home"><div><h1>La risposta?<span>Conquistala.</span></h1><p class="lead">${tab==='tv'?'Questo schermo mostrerà le carte a tutti.':'Tredici tipi di prove, un cervello da completare. Il primo che preme si prende la parola.'}</p></div>
   <div class="panel"><div class="seg">${b('crea','Crea')}${b('entra','Entra')}${b('tv','Schermo TV')}</div>
   <form id="f">${tab==='tv'?'':`<label>Il tuo nome<input id="name" maxlength="20" required autocomplete="nickname" value="${n}"></label>`}
   ${tab==='crea'?'':`<label>Codice della stanza<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required value="${c}"></label>`}

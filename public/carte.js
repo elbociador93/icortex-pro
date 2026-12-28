@@ -12,6 +12,7 @@ var TIPI={
  calcolo:{n:'Calcolo',c:'#9fb4ff',v:'Parti da un numero rosso e gira in senso orario: quanto fa?',d:'Parti da un numero rosso, gira in senso orario e scrivi il risultato.'},
  costellazioni:{n:'Costellazioni',c:'#f4c6a1',v:'Quale costellazione ha più punti?'},
  puzzle:{n:'Puzzle',c:'#f08a7d',v:'Quali lettere unite formano la figura?'},
+ intruso:{n:'Intruso',c:'#d3ab7f',v:'Qual è la figura diversa dalle altre?'},
  animale:{n:'Animale',c:'#c9d1d3',v:'Quale animale ha il colore dello sfondo cerchiato di rosso?'},
  dettaglio:{n:'Dettaglio',c:'#d6fb5a',v:'Di quale oggetto è questo particolare?'}};
 function ico(t,cls){return '<svg class="'+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICO[t]+'</svg>'}
@@ -62,6 +63,10 @@ var D={
   p.o.forEach(function(b,i){var w=n>4?19:n>3?17.500:25,cols=n>4?3:n,row=n>4?Math.floor(i/3):0,inrow=n>4?(row?n-3:3):n,sp=n===4?23.500:100/cols,x=(100-inrow*sp)/2+(i%cols+.5)*sp-w/2+(n>4?3.500:0),y=n>4?39+row*30:60,L='ABCDEF'[i],ok=m&&sol.indexOf(L)>=0;
    if(ok)o+='<rect x="'+(x-2)+'" y="'+(y-2)+'" width="'+(w+4)+'" height="'+(w+4)+'" rx="3" fill="none" stroke="'+OK+'" stroke-width="1.8"/>';
    o+=gr(b,x,y,w,m&&!ok?'#c9cdd0':'#f07c13')+(n>4?txt(x-5.500,y+w/2+3,8,L):txt(x+w/2,y-3.500,8,L))});return o},
+ intruso:function(p,m,sol){var n=p.items.length,pos=n===3?[[27,27],[73,27],[50,72]]:n===4?[[27,27],[73,27],[27,74],[73,74]]:[[21,27],[79,27],[50,50],[21,75],[79,75]],R=n===5?15:18.500,o='<rect x="1.500" y="1.500" width="97" height="97" rx="5" fill="#1f5f6b"/>';
+  p.items.forEach(function(f,i){var x=pos[i][0],y=pos[i][1],L='ABCDE'[i],lx=x<50?x-R-2:x+R+2,ok=sol===L;if(n!==5&&x===50)lx=x+R+3;lx=Math.max(7,Math.min(93,lx));var ly=y-R+(n===5&&x===50?-2:1);if(n===5&&x===50)lx=50;
+   if(ok)o+='<circle cx="'+x+'" cy="'+y+'" r="'+(R+3)+'" fill="#ffffff22" stroke="#d6fb5a" stroke-width="1.8"/>';
+   o+='<polyline points="'+f.map(function(q){return (x+q[0]*R).toFixed(2)+','+(y+q[1]*R).toFixed(2)}).join(' ')+'" fill="none" stroke="#fff" stroke-width="'+(n===5?1.5:1.8)+'" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+lx+'" cy="'+ly+'" r="4.500" fill="'+(ok?'#d6fb5a':'#111416')+'"/>'+txt(lx,ly+2.200,6.200,L,'style="fill:'+(ok?'#111416':'#fff')+'"')});return o},
  animale:function(p,m,sol){var n=p.items.length,c=n<5?2:3,rows=Math.ceil(n/c),s=n<5?46:31,o='';
   p.items.forEach(function(q,i){var r=Math.floor(i/c),k=r===rows-1?n-r*c:c,x=50+(i%c-(k-1)/2)*s*1.040,y=50+(r-(rows-1)/2)*s*1.040,R=s*.44;
    o+='<circle cx="'+x+'" cy="'+y+'" r="'+R+'" fill="'+q.b+'"/>'+(i===p.i?'<circle cx="'+x+'" cy="'+y+'" r="'+R+'" fill="none" stroke="#e0202a" stroke-width="'+s*.07+'"/>':'')+'<g style="color:'+q.f+'">'+at(q.k,x,y,R*1.300,q.r)+'</g>'+(m&&sol===q.k?'<circle cx="'+x+'" cy="'+y+'" r="'+(R+1)+'" fill="none" stroke="'+OK+'" stroke-width="2" stroke-dasharray="4 2"/>':'')});return o},

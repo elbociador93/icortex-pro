@@ -2,7 +2,7 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
 (async () => {
   // --- Le prove: 250 carte per tipo e livello, ognuna con una sola soluzione
   const conta = a => a.reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {});
-  for (const l of [1, 2, 3, 4]) for (const t of P.TIPI) for (let i = 0; i < 250; i++) {
+  for (const l of [1, 2, 3, 4]) for (const t of P.TIPI) for (let i = 0; i < (t === 'intruso' ? 40 : 250); i++) {
     const c = { type: t, ...P.PROVE[t]('distanza', l) }, p = c.pub;
     A(P.giusta(c, c.sol), t); A(c.text);
     if (c.opts.kind === 'testo' || c.opts.kind === 'oggetti') { A.equal(new Set(c.opts.list).size, c.opts.list.length); A.equal(c.opts.list.filter(x => P.giusta(c, x)).length, 1); }
@@ -21,6 +21,7 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
       p.g.forEach(x => { A.equal(x.e.length, x.p.length - 1); const s = new Set([0]); x.e.forEach(([a, b]) => { A(s.has(a)); s.add(b); }); A.equal(s.size, x.p.length); });
     }
     if (t === 'puzzle') { const ok = []; for (let k = 1; k < 1 << p.o.length; k++) { const L = [...'ABCDEF'].filter((_, i) => k >> i & 1); if (p.o.reduce((u, x, i) => k >> i & 1 ? u | x : u, 0) === p.target) ok.push(L); } A.deepEqual(ok, [c.sol]); A(P.giusta(c, [...c.sol].reverse())); A(!P.giusta(c, c.opts.list)); }
+    if (t === 'intruso' && i < 60) { const k = 'ABCDE'.indexOf(c.sol), f = p.items; f.forEach((x, j) => f.forEach((y, h) => { if (j < h) { const d = P.lontane(x, y); A(j === k || h === k ? d > .2 : d < .12, 'intruso ' + d); } })); }
     if (t === 'animale') { A.deepEqual(p.items.filter(x => x.f === p.items[p.i].b).map(x => x.k), [c.sol]); A(p.items.every(x => x.f !== x.b)); }
     if (t === 'logica') { A.equal(new Set(p.o.map(x => JSON.stringify(x))).size, l === 4 ? 6 : 4); A.deepEqual(p.o['ABCDEF'.indexOf(c.sol)], c.mark.g); }
   }

@@ -6,7 +6,7 @@ Gioco di prove mentali e riflessi, dal telefono e senza account. Il primo che pr
 - **A distanza:** ognuno vede la carta sul suo schermo e risponde toccando.
 
 File:
-- `prove.js`: le 12 prove; ogni carta è generata al momento
+- `prove.js`: le 13 prove; ogni carta è generata al momento
 - `gioco.js`: stanze, BUZZ, carte vinte, pezzi, correzioni
 - `server.js`: server Node senza dipendenze; le stanze sono in memoria
 - `public/`: schermate (`app.js`), disegno delle carte (`carte.js`), stile e disegni
