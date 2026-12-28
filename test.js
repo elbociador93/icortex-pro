@@ -15,6 +15,13 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
       for (const c0 of seen) { if (p.cells[c0] & 1) seen.add(c0 + 1); if (p.cells[c0] & 2) seen.add(c0 + N); if (c0 % N && p.cells[c0 - 1] & 1) seen.add(c0 - 1); if (c0 >= N && p.cells[c0 - N] & 2) seen.add(c0 - N); }
       const ok = p.exits.map(e => e.s === 't' ? e.p : e.s === 'b' ? (N - 1) * N + e.p : e.p * N + N - 1).map((x, j) => seen.has(x) ? 'ABCD'[j] : '').join(''); A.equal(ok, c.sol);
     }
+    if (t === 'calcolo') { const T = p.t, rossi = T.map((x, i) => x.s > 0 ? i : -1).filter(i => i >= 0); A(rossi.length >= 2 && rossi.length < T.length); A(rossi.every(k => String(T.map((_, i) => T[(i + k) % T.length]).reduce((a, x, i) => i ? a + x.s * x.n : x.n, 0)) === c.sol)); A(!P.giusta(c, String(+c.sol + 1)) && !P.giusta(c, '') && !P.giusta(c, null)); }
+    if (t === 'costellazioni') {
+      const n = p.g.map(x => x.p.length).sort((a, b) => b - a); A(n[0] > n[1]); A.equal(p.g.find(x => x.c === c.sol).p.length, n[0]);
+      p.g.forEach(x => { A.equal(x.e.length, x.p.length - 1); const s = new Set([0]); x.e.forEach(([a, b]) => { A(s.has(a)); s.add(b); }); A.equal(s.size, x.p.length); });
+    }
+    if (t === 'puzzle') { const ok = []; for (let k = 1; k < 1 << p.o.length; k++) { const L = [...'ABCDEF'].filter((_, i) => k >> i & 1); if (p.o.reduce((u, x, i) => k >> i & 1 ? u | x : u, 0) === p.target) ok.push(L); } A.deepEqual(ok, [c.sol]); A(P.giusta(c, [...c.sol].reverse())); A(!P.giusta(c, c.opts.list)); }
+    if (t === 'animale') { A.deepEqual(p.items.filter(x => x.f === p.items[p.i].b).map(x => x.k), [c.sol]); A(p.items.every(x => x.f !== x.b)); }
     if (t === 'logica') { A.equal(new Set(p.o.map(x => JSON.stringify(x))).size, l === 4 ? 6 : 4); A.deepEqual(p.o['ABCDEF'.indexOf(c.sol)], c.mark.g); }
   }
   let last = null; for (let i = 0; i < 500; i++) { const c = P.carta('insieme', last); A.notEqual(c.type, last); last = c.type; }
@@ -30,7 +37,9 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
   // Insieme, 14 giocatori
   let g = setup('insieme', 14), { room, act, see, ps, card, pl } = g;
   A.throws(() => act(0, { type: 'start' }), /TV/); const tv = G.screen(g.c); A.throws(() => act(1, { type: 'start' }), /creato/);
-  act(0, { type: 'start' }); A.equal(room.phase, 'pronti'); act(3, { type: 'buzz' }); A.equal(room.phase, 'pronti');
+  act(0, { type: 'start' }); A.equal(room.phase, 'attesa'); A.equal((await see(tv.token)).phase, 'attesa');
+  for (let i = 0; i < 13; i++) act(i, { type: 'ready' }); G.tick(Date.now() + 3000); A.equal(room.phase, 'attesa'); // ne manca uno
+  act(2, { type: 'ready', value: false }); act(13, { type: 'ready' }); A.equal(room.phase, 'attesa'); act(2, { type: 'ready' }); A.equal(room.phase, 'pronti'); act(3, { type: 'buzz' }); A.equal(room.phase, 'pronti');
   let s = await see(tv.token); A(s.type && !s.card); G.tick(Date.now() + 3100); A.equal(room.phase, 'gioco');
   card('memoria'); A((await see(tv.token)).card); A(!(await see(ps[1].token)).card); // la carta è solo sulla TV
   act(3, { type: 'buzz' }); act(4, { type: 'buzz' }); A.equal(room.r.name, 'G3');
@@ -52,13 +61,16 @@ const A = require('assert'), G = require('./gioco'), P = require('./prove'), { O
   // A distanza, in due
   ({ room, act, see, ps, card, pl } = g = setup('distanza', 2));
   act(0, { type: 'level', level: 4 }); A.throws(() => act(1, { type: 'level', level: 1 }), /creato/); A.throws(() => act(0, { type: 'level', level: 9 }), /Livello/);
-  act(0, { type: 'start' }); act(0, { type: 'level', level: 1 }); A.equal(room.level, 4); card('colori'); s = await see(ps[1].token); A(s.card); A(!JSON.stringify(s).includes('"sol"'));
+  act(0, { type: 'start' }); act(0, { type: 'level', level: 1 }); act(0, { type: 'next' }); A.equal(room.level, 4); card('colori'); s = await see(ps[1].token); A(s.card); A(!JSON.stringify(s).includes('"sol"'));
   act(1, { type: 'buzz' }); A(!(await see(ps[0].token)).opts); A(!(await see(ps[0].token)).card); A((await see(ps[1].token)).opts);
   act(0, { type: 'answer', value: room.card.sol }); A.equal(room.phase, 'risposta'); act(0, { type: 'judge', ok: true }); A.equal(room.phase, 'risposta');
   act(1, { type: 'answer', value: 'X' }); A.equal(room.r.ok, false); A.deepEqual(pl(0).cards, ['colori']); A.equal(pl(1).skip, 0); // in due va all'altro
-  G.tick(Date.now() + 7100); A.equal(room.phase, 'pronti'); card('coordinazione'); act(1, { type: 'buzz' }); act(1, { type: 'answer', value: room.card.sol }); A.equal(room.r.ok, true);
+  G.tick(Date.now() + 9000); A.equal(room.phase, 'esito'); // non va avanti da sola
+  act(0, { type: 'ready' }); act(0, { type: 'ready', round: 0 }); A.equal(room.phase, 'esito'); act(1, { type: 'ready' }); A.equal(room.phase, 'pronti'); card('coordinazione'); act(1, { type: 'buzz' }); act(1, { type: 'answer', value: room.card.sol }); A.equal(room.r.ok, true);
   act(0, { type: 'next' }); card('memoria'); act(0, { type: 'buzz' }); G.tick(Date.now() + 15100); A.equal(room.r.late, true);
   act(0, { type: 'next' }); card('memoria'); act(1, { type: 'buzz' }); act(1, { type: 'leave' }); A.equal(room.phase, 'esito'); A.equal(room.players.length, 1);
+  const x = G.join(g.c, 'Assente'); act(0, { type: 'ready' }); A.equal(room.phase, 'esito'); room.players[1].seen = 0; G.tick(); A.equal(room.phase, 'pronti'); // chi si scollega non blocca
+  G.act(g.c, x.token, { type: 'leave' }); room.phase = 'esito'; room.r = { id: null };
   const w = G.state(g.c, ps[0].token, room.v, 5000), t0 = Date.now(); G.join(g.c, 'Nuovo'); await w; A(Date.now() - t0 < 50);
   A(Object.keys(OGG).length > 30); console.log('Tutte le prove superate.'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

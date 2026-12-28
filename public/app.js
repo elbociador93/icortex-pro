@@ -68,9 +68,15 @@ const clock=()=>until?`<div class="clock"><svg viewBox="0 0 100 100" aria-hidden
 const pre=t=>`<div class="pre">${C.ico(t)}<b id="n">${Math.max(1,Math.ceil((until-Date.now())/1000))}</b></div>`;
 const link=()=>location.origin+'/?s='+S.code;
 const qr=t=>{try{const q=qrcode(0,'M');q.addData(t);q.make();return `<div class="qr" role="img" aria-label="Codice QR per entrare">${q.createSvgTag({cellSize:4,margin:0,scalable:true})}</div>`}catch(e){return ''}};
+const attende=()=>S.phase==='attesa'||S.phase==='esito'&&!S.r.win;
+const mancano=()=>S.players.filter(p=>p.on&&!p.ready);
+function elenco(){const m=mancano(),n=m.slice(0,4).map(p=>p.id===S.me?'tu':esc(p.name)).join(', ')+(m.length===5?' e un altro':m.length>5?` e altri ${m.length-4}`:'');
+  if(m.length)return `Mancano: ${n}`;if(S.r&&S.r.discard)return `${nomeDi(S.r.discard)} deve scartare una carta`;const h=P(S.host);
+  return S.mode==='insieme'&&(!h||!h.on)?'Aspettiamo che il giudice si ricolleghi':S.mode==='insieme'&&!S.screens?'Aspettiamo la TV':'Si parte!'}
+function pronto(host){const me=P(S.me);return `<button class="${me&&me.ready?'alt okk':'go'}" data-a="ready" data-v="${me&&me.ready?0:1}">${me&&me.ready?'Sei pronto. Tocca per annullare':'Pronto!'}</button><p class="wait">${elenco()}</p>`+(host&&me&&me.ready&&mancano().length?`<button class="txt" data-a="force">${ask==='force'?'Tocca ancora per partire':'Parti senza aspettare'}</button>`:'')}
 function rank(){const host=S.host===S.me;const l=S.players.slice().sort((a,b)=>b.pieces-a.pieces||b.cards.length-a.cards.length);
-  return `<ol class="rank">${l.map(p=>{const n=[];if(p.id===S.host)n.push(S.mode==='insieme'?'Giudice':'Ha creato la partita');if(!p.on)n.push('Non collegato');if(p.skip)n.push('Salta questa carta');
-    return `<li class="${p.on?'':'off'}">${av(p)}<span class="nm">${esc(p.name)}${p.id===S.me?' (tu)':''}${n.length?`<small>${n.join(' · ')}</small>`:''}${p.cards.length?`<span class="hand">${p.cards.map(chip).join('')}</span>`:''}</span>${C.cervello(p.pieces)}${host&&p.id!==S.me?`<button class="rm" data-a="kick" data-v="${p.id}" aria-label="Togli ${esc(p.name)}">×</button>`:''}</li>`}).join('')}</ol>`}
+  return `<ol class="rank">${l.map(p=>{const n=[];if(p.id===S.host)n.push(S.mode==='insieme'?'Giudice':'Ha creato la partita');if(!p.on)n.push('Non collegato');if(p.skip&&!attende())n.push('Salta questa carta');if(attende())n.push(p.ready?'<b class="tvok">Pronto</b>':p.on?'Non ancora pronto':'');const k=n.filter(Boolean);
+    return `<li class="${p.on?'':'off'}">${av(p)}<span class="nm">${esc(p.name)}${p.id===S.me?' (tu)':''}${k.length?`<small>${k.join(' · ')}</small>`:''}${p.cards.length?`<span class="hand">${p.cards.map(chip).join('')}</span>`:''}</span>${C.cervello(p.pieces)}${host&&p.id!==S.me?`<button class="rm" data-a="kick" data-v="${p.id}" aria-label="Togli ${esc(p.name)}">×</button>`:''}</li>`}).join('')}</ol>`}
 // Testo dell'esito, uguale su telefoni e TV
 function esito(){const r=S.r,me=r.id===S.me,n=esc(r.name);
   if(!r.id)return{t:'Nessuna risposta',d:'La carta si scarta.'};
@@ -83,7 +89,7 @@ function esito(){const r=S.r,me=r.id===S.me,n=esc(r.name);
 
 // ---- Ingresso
 function home(){const old=$('name'),oc=$('code'),n=esc(old?old.value:store.get('name')||''),c=esc(oc?oc.value:urlCode),b=(v,t)=>`<button type="button" data-a="tab" data-v="${v}" class="${tab===v?'on':''}" aria-pressed="${tab===v}">${t}</button>`;
-  return `<section class="home"><div><h1>La risposta?<span>Conquistala.</span></h1><p class="lead">${tab==='tv'?'Questo schermo mostrerà le carte a tutti.':'Otto tipi di prove, un cervello da completare. Il primo che preme si prende la parola.'}</p></div>
+  return `<section class="home"><div><h1>La risposta?<span>Conquistala.</span></h1><p class="lead">${tab==='tv'?'Questo schermo mostrerà le carte a tutti.':'Dodici tipi di prove, un cervello da completare. Il primo che preme si prende la parola.'}</p></div>
   <div class="panel"><div class="seg">${b('crea','Crea')}${b('entra','Entra')}${b('tv','Schermo TV')}</div>
   <form id="f">${tab==='tv'?'':`<label>Il tuo nome<input id="name" maxlength="20" required autocomplete="nickname" value="${n}"></label>`}
   ${tab==='crea'?'':`<label>Codice della stanza<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required value="${c}"></label>`}
@@ -103,8 +109,13 @@ function lobby(){const host=S.host===S.me,ins=S.mode==='insieme',few=S.players.f
 function risposte(){const o=S.opts,on=x=>sel.indexOf(x)>=0;
   if(o.kind==='sequenza')return `<div class="opts sequenza">${o.list.map(x=>`<button data-a="pick" data-v="${x}" style="background:${o.col[x]}" class="${on(x)?'on':''}"><i>${on(x)?sel.indexOf(x)+1:'&nbsp;'}</i>${x}</button>`).join('')}</div>`;
   if(o.kind==='testo')return `<div class="opts testo">${o.list.map(x=>`<button data-a="pick" data-v="${x}">${x}</button>`).join('')}</div>`;
+  if(o.kind==='lettere')return `<div class="opts lettere">${o.list.map(x=>`<button data-a="pick" data-v="${x}" class="${on(x)?'on':''}" aria-pressed="${on(x)}">${x}</button>`).join('')}</div><button class="go" data-a="send" ${sel.length?'':'disabled'}>${sel.length?'Rispondi '+sel.slice().sort().join(' + '):'Scegli le lettere'}</button>`;
+  if(o.kind==='numero')return `<div class="display" aria-live="polite">${sel.join('')||'&nbsp;'}</div><div class="tasti">${[1,2,3,4,5,6,7,8,9].map(x=>`<button data-a="digit" data-v="${x}">${x}</button>`).join('')}<button data-a="digit" data-v="canc" aria-label="Cancella">←</button><button data-a="digit" data-v="0">0</button><button class="ok" data-a="send" ${sel.length?'':'disabled'}>OK</button></div>`;
   return `<div class="opts">${o.list.map(x=>`<button data-a="pick" data-v="${x}" class="${on(x)?'on':''}" aria-pressed="${on(x)}">${C.ogg(x)}${OGG[x].n}</button>`).join('')}</div>`}
-function room(){const r=S.r,ph=S.phase,host=S.host===S.me,ins=S.mode==='insieme',mine=r&&r.id===S.me,me=P(S.me)||{cards:[]},hn=nomeDi(S.host),q=C.domanda(S.type,S.mode,S.level);let t='',d='',mid='',ctlr='',cls=ph;
+function attesa(){const host=S.host===S.me;return `<section class="room"><div class="panel play attesa"><div class="bar"><span>Livello ${C.LIVELLI[S.level-1]}</span><button data-a="invite" aria-label="Invita gli amici, codice ${S.code}">${S.code}</button></div>
+  <div class="msg" aria-live="assertive"><h2>${lost>=2?'Collegamento perso':'Siete pronti?'}</h2><p>${lost>=2?'Sto riprovando...':'La prima carta si gira quando tutti danno il pronto.'}</p></div><div class="ctl">${pronto(host)}</div></div>
+  <div class="side"><div class="panel"><div class="ph"><h2>Giocatori</h2><span>${S.players.length}</span></div>${rank()}</div><div class="end"><button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button></div></div></section>`}
+function room(){if(S.phase==='attesa')return attesa();const r=S.r,ph=S.phase,host=S.host===S.me,ins=S.mode==='insieme',mine=r&&r.id===S.me,me=P(S.me)||{cards:[]},hn=nomeDi(S.host),q=C.domanda(S.type,S.mode,S.level);let t='',d='',mid='',ctlr='',cls=ph;
   if(ph==='pronti'){t=q;d=ins?'Guarda la TV.':'Preparati.';mid=pre(S.type)}
   else if(ph==='gioco'){t=q;const no=me.skip||lost>=2;mid=(ins?'':C.carta(S.type,S.card))+`<button class="buzz ${ins?'':'wide'}" id="buzz" ${no?'disabled':''}>${me.skip?'Salti questa carta':ZAP+'BUZZ!'}</button>`;
     if(ins)d='La carta è sulla TV.';if(host)ctlr='<button class="txt" data-a="pass">Nessuno la sa: scarta la carta</button>'}
@@ -113,12 +124,12 @@ function room(){const r=S.r,ph=S.phase,host=S.host===S.me,ins=S.mode==='insieme'
       if(host){const hid=mine&&peek!==S.round;ctlr=(hid?'<button class="alt" data-a="peek">Ho risposto: mostra la soluzione</button>':`<div class="solbox"><small>Soluzione</small><b>${esc(S.sol)}</b></div>`)+(hid?'':'<div class="two"><button class="go no" data-a="judge" data-v="0">Sbagliata</button><button class="go" data-a="judge" data-v="1">Giusta</button></div>')}
       else ctlr=`<p class="wait">${hn} dirà se è giusta.</p>`}
     else if(mine){d=q+(S.opts.n?` (${sel.length} di ${S.opts.n})`:'');ctlr=risposte()}else d='La carta è coperta.'}
-  else{const e=esito();t=e.t;d=e.d;cls=!r.id?'':r.ok||r.win?'si':'ko';
+  else{const e=esito();t=e.t;d=e.d;cls=!r.id?'fine':r.ok||r.win?'si':'ko';
     mid=(r.said&&!r.ok?`<p class="wait">Ha risposto: ${esc(r.said)}</p>`:'')+(r.win?`<div style="width:140px">${C.cervello(4).replace('class="brain"','')}</div>`:S.card?C.carta(S.type,S.card,1,S.solv,S.mark):'');
     if(r.discard===S.me)ctlr=`<div class="scarta">${me.cards.map(c=>`<button data-a="discard" data-v="${c}" style="background:${C.TIPI[c].c}">${C.ico(c)}Scarta ${C.TIPI[c].n}</button>`).join('')}</div>`;
-    if(host){ctlr+=r.win?`<button class="go" data-a="reset1">Nuova partita</button>`:`<button class="go" data-a="next" ${r.discard?'disabled':''}>Nuova carta</button>`;if(ins&&r.id)ctlr+=`<button class="txt" data-a="fix" data-v="${r.ok?0:1}">Ho sbagliato tasto: era ${r.ok?'sbagliata':'giusta'}</button>`}
-    else if(ins&&!r.discard)ctlr+=`<p class="wait">${hn} fa partire ${r.win?'la nuova partita':'la prossima carta'}.</p>`;
-    if(!ins&&!r.discard&&!r.win)ctlr+='<p class="wait">Tra poco arriva la prossima carta.</p>'}
+    if(!r.win)ctlr+=pronto(host);
+    if(host){if(r.win)ctlr+=`<button class="go" data-a="reset1">Nuova partita</button>`;if(ins&&r.id)ctlr+=`<button class="txt" data-a="fix" data-v="${r.ok?0:1}">Ho sbagliato tasto: era ${r.ok?'sbagliata':'giusta'}</button>`}
+    else if(r.win)ctlr+=`<p class="wait">${hn} fa partire la nuova partita.</p>`}
   if(lost>=2){t='Collegamento perso';d='Sto riprovando...'}
   const noTv=ins&&!S.screens;
   return `<section class="room"><div class="panel play ${cls}"><div class="bar"><span>Carta ${S.round}</span>${badge(S.type)}<button data-a="invite" aria-label="Invita gli amici, codice ${S.code}">${S.code}</button></div>
@@ -129,10 +140,11 @@ function room(){const r=S.r,ph=S.phase,host=S.host===S.me,ins=S.mode==='insieme'
 // ---- Schermo TV
 function tv(){const r=S.r,ph=S.phase;let m='',cls=ph;
   if(ph==='lobby')m=`<h2>Inquadra il codice per entrare</h2>${qr(link())}<p>oppure vai su ${esc(location.host)} e scrivi</p><p class="big">${S.code}</p>`;
+  else if(ph==='attesa')m=`<h1>Siete pronti?</h1><p>La carta si gira quando tutti toccano «Pronto!» sul telefono.</p><h2>${S.players.filter(p=>p.ready).length} di ${S.players.filter(p=>p.on).length}</h2><p>${elenco()}</p>`;
   else if(ph==='pronti')m=`${badge(S.type)}<h2>${C.domanda(S.type,S.mode,S.level)}</h2>${pre(S.type)}`;
   else if(ph==='gioco')m=`<h2>${C.domanda(S.type,S.mode,S.level)}</h2>${C.carta(S.type,S.card)}`;
   else if(ph==='risposta')m=`${av(P(r.id)||{name:r.name,look:r.look})}<h1>${esc(r.name)}</h1><p>La carta è coperta. ${S.type==='coordinazione'?'Fai la posizione!':'Rispondi a voce!'}</p>${clock()}`;
-  else{const e=esito();cls=!r.id?'':r.ok||r.win?'si':'ko';m=r.win?`${C.cervello(4)}<h1>${e.t}</h1><p>${e.d}</p>`:`<h2>${e.t} ${esc(S.sol)}</h2>${C.carta(S.type,S.card,1,S.solv,S.mark)}<p>${e.d}</p>`}
+  else{const e=esito();cls=!r.id?'fine':r.ok||r.win?'si':'ko';m=r.win?`${C.cervello(4)}<h1>${e.t}</h1><p>${e.d}</p>`:`<h2>${e.t} ${esc(S.sol)}</h2>${C.carta(S.type,S.card,1,S.solv,S.mark)}<p>${e.d}</p><p class="pr">Tocca «Pronto!» · ${elenco()}</p>`}
   if(lost>=2)m='<h1>Collegamento perso</h1><p>Sto riprovando...</p>';
   const f=Math.min(3.8,84/(S.players.length*3.1));
   return `<section class="tvs"><div class="tvm ${cls}">${m}</div><div class="tvp" style="--f:${f.toFixed(2)}vh"><div class="ph"><h2>${ph==='lobby'?'Giocatori':'Classifica'}</h2><span>${C.LIVELLI[S.level-1]} · ${S.code}</span></div>${rank()}</div>${ph==='lobby'?'<button class="txt tvx" data-a="leave">Scollega</button>':''}</section>`}
@@ -155,9 +167,12 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG')retur
   else if(a==='invite'){invite();$('inv').showModal()}
   else if(a==='opentv')window.open('/tv?s='+S.code,'_blank');
   else if(a==='share'){try{if(navigator.share)await navigator.share({title:'iCORTEX pro',text:'Entra nella mia partita',url:link()});else{await navigator.clipboard.writeText(link());toast('Link copiato.')}}catch(x){if(x.name!=='AbortError')toast(link())}}
-  else if(a==='pick'){const o=S.opts;if(!o)return;if(!o.n)return act('answer',{value:v});const i=sel.indexOf(v);if(i>=0)sel.splice(i,1);else if(sel.length<o.n)sel.push(v);if(sel.length===o.n)act('answer',{value:sel.slice()});render()}
+  else if(a==='pick'){const o=S.opts;if(!o)return;if(!o.n&&o.kind!=='lettere')return act('answer',{value:v});const i=sel.indexOf(v);if(i>=0)sel.splice(i,1);else if(!o.n||sel.length<o.n)sel.push(v);if(sel.length===o.n)act('answer',{value:sel.slice()});render()}
+  else if(a==='digit'){if(!S.opts)return;if(v==='canc')sel.pop();else if(sel.length<3)sel.push(v);render()}
+  else if(a==='send'){if(S.opts&&sel.length)act('answer',{value:S.opts.kind==='numero'?sel.join(''):sel.slice()})}
+  else if(a==='ready')act('ready',{value:v==='1'});else if(a==='force'){if(ask==='force'){ask='';act('next')}else{ask='force';render()}}
   else if(a==='judge'||a==='fix')act(a,{ok:v==='1'});else if(a==='mode')act('mode',{mode:v});else if(a==='level')act('level',{level:+v});else if(a==='secs')act('secs',{secs:+v});else if(a==='discard')act('discard',{card:v});
-  else if(a==='start'||a==='next'||a==='pass')act(a);else if(a==='peek'){peek=S.round;render()}else if(a==='reset1')act('reset');
+  else if(a==='start'||a==='pass')act(a);else if(a==='peek'){peek=S.round;render()}else if(a==='reset1')act('reset');
   else if(a==='kick'){if(ask===v){ask='';act('kick',{id:v})}else{ask=v;toast('Tocca ancora × per togliere '+P(v).name+'.')}}
   else if(a==='reset'){if(ask==='reset'){ask='';act('reset')}else{ask='reset';render()}}
   else if(a==='leave'){if(S.tv||ask==='leave'){ask='';await act('leave');quit()}else{ask='leave';render()}}});

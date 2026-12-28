@@ -1,4 +1,4 @@
-// Le otto prove, in 4 livelli (1 Facile, 2 Medio, 3 Difficile, 4 Genio). Ogni carta è generata al momento: { type, pub: cosa si vede, opts: risposte da toccare, sol: soluzione, text: soluzione a parole, mark: cosa evidenziare }
+// Le dodici prove, in 4 livelli (1 Facile, 2 Medio, 3 Difficile, 4 Genio). Ogni carta è generata al momento: { type, pub: cosa si vede, opts: risposte da toccare, sol: soluzione, text: soluzione a parole, mark: cosa evidenziare }
 const { randomInt } = require('crypto');
 const { OGG } = require('./public/oggetti');
 const pick = a => a[randomInt(a.length)];
@@ -19,6 +19,12 @@ function sparsi(keys, cols, rows) {
     return { k, s: +s.toFixed(1), x: +(2 + (c % cols + .5) * w + rnd(-1, 1) * (w - s) / 2).toFixed(1), y: +(2 + ((c / cols | 0) + .5) * h + rnd(-1, 1) * (h - s) / 2).toFixed(1), r: Math.round(rnd(-45, 45)) };
   });
 }
+
+const ANIMALI = Object.keys(OGG).filter(k => k.startsWith('a_') && k !== 'a_pesce');
+const TINTE = ['#16324a', '#ffd23f', '#f07c13', '#6cc4ee', '#1f9d48', '#f58fc0', '#7d3bd1', '#8a4b1f', '#c9d1d3'];
+const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return .3 * r + .59 * g + .11 * b; };
+const incrocia = (a, b, c, d) => { const o = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
 
 const PROVE = {
   memoria(modo, l) {
@@ -89,6 +95,57 @@ const PROVE = {
     const sol = let6[o.indexOf(g)];
     return { pub: { grid, o }, opts: { kind: 'testo', list: [...let6] }, sol, text: 'Risposta ' + sol, mark: { q, g } };
   },
+  // Un anello di numeri. Rossi quelli con il + davanti, blu quelli con il −: partendo da qualsiasi rosso, in senso orario, il risultato è lo stesso.
+  calcolo(modo, l) {
+    const n = per(l, 4, 5, 6, 7), max = per(l, 5, 9, 12, 19);
+    for (;;) {
+      const t = Array.from({ length: n }, () => ({ s: randomInt(2) ? 1 : -1, n: randomInt(1, max + 1) })), sum = t.reduce((a, x) => a + x.s * x.n, 0);
+      if (t[0].s < 0 || sum < 0 || t.filter(x => x.s < 0).length < 2 || t.filter(x => x.s > 0).length < 2) continue;
+      const k = randomInt(n); // in alto può capitare anche un numero blu
+      return { pub: { t: [...t.slice(k), ...t.slice(0, k)] }, opts: { kind: 'numero' }, sol: String(sum), text: t.map((x, i) => (i ? x.s > 0 ? ' + ' : ' − ' : '') + x.n).join('') + ' = ' + sum };
+    }
+  },
+  costellazioni(modo, l) {
+    const q = per(l, [6, 4, 3], [9, 8, 6], [12, 11, 9], [14, 13, 12]), tot = q[0] + q[1] + q[2], min = per(l, 15, 11.5, 9.5, 8.6), nomi = shuffle(['BIANCA', 'GIALLA', 'ROSSA']);
+    for (;;) {
+      const pts = []; for (let k = 0; k < 3000 && pts.length < tot + 6; k++) { const p = { x: +rnd(8, 92).toFixed(1), y: +rnd(8, 92).toFixed(1) }; if (pts.every(o => Math.hypot(o.x - p.x, o.y - p.y) >= min)) pts.push(p); }
+      if (pts.length < tot) continue;
+      const free = new Set(pts), segs = [], g = q.map((m, i) => ({ c: nomi[i], m, p: [], e: [] }));
+      const ang = rnd(0, 6.28); // tre punti di partenza lontani tra loro
+      g.forEach((x, i) => { const cx = 50 + 30 * Math.cos(ang + i * 2.09), cy = 50 + 30 * Math.sin(ang + i * 2.09), s = [...free].sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0]; free.delete(s); x.p.push(s); });
+      let ok = true;
+      while (ok && g.some(x => x.p.length < x.m)) for (const x of g) {
+        if (x.p.length >= x.m) continue;
+        const c = []; x.p.forEach((a, i) => free.forEach(b => { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < min * 3.2) c.push([d + rnd(0, min), i, b]); }));
+        const e = c.sort((a, b) => a[0] - b[0]).find(([, i, b]) => !segs.some(([p, r]) => incrocia(x.p[i], b, p, r) || distSeg(b, p, r) < 3.6) && !pts.some(p => p !== b && p !== x.p[i] && distSeg(p, x.p[i], b) < 3.6));
+        if (!e) { ok = false; break; }
+        free.delete(e[2]); segs.push([x.p[e[1]], e[2]]); x.p.push(e[2]); x.e.push([e[1], x.p.length - 1]);
+      }
+      if (!ok) continue;
+      const out = shuffle(g.map(({ c, p, e }) => ({ c, p, e })));
+      return { pub: { g: out }, opts: { kind: 'testo', list: ['BIANCA', 'GIALLA', 'ROSSA'] }, sol: nomi[0], text: `${nomi[0]} (${q[0]} punti)`, mark: 1 };
+    }
+  },
+  puzzle(modo, l) {
+    const N = per(l, 3, 3, 4, 4), n = per(l, 3, 4, 5, 6), usa = per(l, 2, 2, 2, 3), T = N * N;
+    const pezzo = () => { const s = new Set([randomInt(T)]), m = randomInt(N, N + 2); while (s.size < m) { const c = pick([...s]), x = c % N, y = c / N | 0, v = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]), a = x + v[0], b = y + v[1]; if (a >= 0 && b >= 0 && a < N && b < N) s.add(b * N + a); } return [...s].reduce((m, c) => m | 1 << c, 0); };
+    const bits = m => { let k = 0; for (; m; m &= m - 1) k++; return k; };
+    for (;;) {
+      const p = Array.from({ length: n }, pezzo); if (new Set(p).size < n) continue;
+      const target = p.slice(0, usa).reduce((a, b) => a | b, 0); if (bits(target) > T - 2) continue;
+      if (p.slice(usa).some(x => bits(x & ~target) !== 1)) continue; // i pezzi sbagliati sporgono di una casella sola
+      const sums = []; for (let k = 1; k < 1 << n; k++) { let u = 0; for (let i = 0; i < n; i++) if (k >> i & 1) u |= p[i]; if (u === target) sums.push(k); }
+      if (sums.length !== 1) continue;
+      const giusti = new Set(p.slice(0, usa)), o = shuffle(p), sol = o.map((x, i) => giusti.has(x) ? 'ABCDEF'[i] : '').filter(Boolean);
+      return { pub: { N, target, o }, opts: { kind: 'lettere', list: [...'ABCDEF'.slice(0, n)] }, sol, text: sol.join(' + '), mark: 1 };
+    }
+  },
+  animale(modo, l) {
+    const n = per(l, 3, 4, 6, 9), a = shuffle(ANIMALI).slice(0, n);
+    let bg, fg; do { bg = shuffle(TINTE).slice(0, n); fg = shuffle(bg); } while (bg.some((c, i) => c === fg[i] || Math.abs(lum(c) - lum(fg[i])) < 45));
+    const i = randomInt(n), sol = a[fg.indexOf(bg[i])], altri = shuffle(ANIMALI.filter(k => !a.includes(k))).slice(0, Math.max(0, 4 - n));
+    return { pub: { items: a.map((k, j) => ({ k, b: bg[j], f: fg[j], r: l > 1 ? Math.round(rnd(-40, 40)) : 0 })), i }, opts: { kind: 'oggetti', list: shuffle([...a, ...altri]) }, sol, text: nome(sol), mark: 1 };
+  },
   dettaglio(modo, l) {
     const g = pick(COSE.filter(k => OGG[k].z[l - 1].length)), o = [g, ...shuffle(COSE.filter(k => k !== g)).slice(0, per(l, 3, 7, 11, 15))];
     return { pub: { k: g, z: pick(OGG[g].z[l - 1]), r: pick([0, 90, 180, 270]) }, opts: { kind: 'oggetti', list: shuffle(o) }, sol: g, text: nome(g) };
@@ -102,6 +159,8 @@ function carta(modo, ultimo, livello = 2) {
 }
 function giusta(c, a) {
   if (c.opts.kind === 'multi') return Array.isArray(a) && a.length === c.sol.length && new Set(a).size === a.length && a.every(x => c.sol.includes(x));
+  if (c.opts.kind === 'lettere') return Array.isArray(a) && a.length === c.sol.length && c.sol.every(x => a.includes(x));
+  if (c.opts.kind === 'numero') return /^\d{1,3}$/.test(a) && String(+a) === c.sol;
   if (c.opts.kind === 'sequenza') return Array.isArray(a) && a.length === c.sol.length && a.every((x, i) => x === c.sol[i]);
   return a === c.sol;
 }

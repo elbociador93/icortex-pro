@@ -3,7 +3,7 @@ const { randomInt, randomBytes } = require('crypto');
 const { carta, giusta, nome, lista } = require('./prove');
 
 const rooms = new Map();
-const ONLINE_MS = 12000, HOST_MS = 90000, IDLE_MS = 24 * 3600e3, PRONTI_MS = 3000, AVANTI_MS = 7000, PEZZI = 4, MANO = 4, TEMPI = [10, 15, 20, 30, 45, 0];
+const ONLINE_MS = 12000, HOST_MS = 90000, IDLE_MS = 24 * 3600e3, PRONTI_MS = 3000, PEZZI = 4, MANO = 4, TEMPI = [10, 15, 20, 30, 45, 0];
 const err = m => { throw Object.assign(new Error(m), { user: true }); };
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -29,7 +29,7 @@ function addPlayer(room, name) {
 function create(name) {
   const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let code; do { code = Array.from({ length: 6 }, () => abc[randomInt(abc.length)]).join(''); } while (rooms.has(code));
-  const room = { code, v: 1, n: 0, players: [], screens: [], waiters: new Set(), hostId: null, mode: 'insieme', level: 2, secs: 15, phase: 'lobby', round: 0, card: null, r: null, deadline: 0, touched: Date.now() };
+  const room = { code, v: 1, n: 0, players: [], screens: [], waiters: new Set(), hostId: null, mode: 'insieme', level: 2, secs: 15, phase: 'lobby', round: 0, card: null, r: null, deadline: 0, ready: new Set(), touched: Date.now() };
   const p = addPlayer(room, name);
   room.hostId = p.id; rooms.set(code, room);
   return { code, token: p.token };
@@ -54,7 +54,7 @@ function auth(code, tok) {
 // ---- Andamento della partita
 function newCard(room) {
   room.round++; room.card = carta(room.mode, room.card && room.card.type, room.level);
-  room.r = null; room.phase = 'pronti'; room.deadline = Date.now() + PRONTI_MS; bump(room);
+  room.ready.clear(); room.r = null; room.phase = 'pronti'; room.deadline = Date.now() + PRONTI_MS; bump(room);
 }
 // Chi ha sbagliato salta la carta dopo, a meno che non resti nessun altro a poter rispondere.
 const salta = (room, p) => p.skip === room.round && room.players.some(x => x.on && x.skip !== room.round);
@@ -76,23 +76,33 @@ function apply(room, ok) {
     if (room.card.type !== 'dettaglio') { r.gave = o.id; r.gaveName = o.name; gain(room, o); }
   } else if (room.players.length > 2) { p.skip = room.round + 1; r.skipped = true; }
 }
-const auto = room => { room.deadline = room.mode === 'distanza' && !room.r.discard && !room.r.win ? Date.now() + AVANTI_MS : 0; };
+// Prima di ogni carta tutti i giocatori collegati devono dare il pronto. Insieme servono anche il giudice e la TV.
+function controllaPronti(room) {
+  if (!['attesa', 'esito'].includes(room.phase) || (room.r && (room.r.discard || room.r.win))) return;
+  const p = room.players.filter(x => x.on);
+  if (!p.length || !p.every(x => room.ready.has(x.id))) return;
+  if (room.mode === 'insieme' && (!p.some(x => x.id === room.hostId) || !room.screens.some(s => s.on))) return;
+  newCard(room);
+}
+const esito = room => { room.phase = 'esito'; room.deadline = 0; room.ready.clear(); bump(room); };
 function finish(room, ok, late = false) {
   const r = room.r;
   r.before = room.players.map(p => [p.id, [...p.cards], p.pieces, p.skip]); r.late = late;
-  apply(room, ok); room.phase = 'esito'; auto(room); bump(room);
+  apply(room, ok); esito(room);
 }
-function nobody(room) { room.r = { id: null }; room.phase = 'esito'; auto(room); bump(room); }
+function nobody(room) { room.r = { id: null }; esito(room); }
 function remove(room, id) {
   const p = byId(room, id); if (!p) return;
   room.players = room.players.filter(x => x !== p);
   if (!room.players.length) { rooms.delete(room.code); bump(room); return; }
   if (room.hostId === id) room.hostId = (room.players.find(x => online(x)) || room.players[0]).id;
-  if (room.r && room.r.discard === id) { room.r.discard = null; auto(room); }
-  if (room.phase === 'risposta' && room.r.id === id) nobody(room); else bump(room);
+  if (room.r && room.r.discard === id) room.r.discard = null;
+  if (room.phase === 'risposta' && room.r.id === id) nobody(room); else { bump(room); controllaPronti(room); }
 }
 const testo = (c, a) => c.opts.kind === 'multi' ? lista((Array.isArray(a) ? a : []).slice(0, c.opts.n).filter(x => c.opts.list.includes(x)).map(nome))
   : c.opts.kind === 'sequenza' ? (Array.isArray(a) ? a : []).slice(0, c.opts.n).filter(x => c.opts.list.includes(x)).join(', ')
+  : c.opts.kind === 'numero' ? (/^\d{1,3}$/.test(a) ? a : '')
+  : c.opts.kind === 'lettere' ? (Array.isArray(a) ? a : []).slice(0, 6).filter(x => c.opts.list.includes(x)).sort().join(' + ')
   : !c.opts.list.includes(a) ? '' : c.opts.kind === 'oggetti' ? nome(a) : a;
 
 function act(code, tok, a) {
@@ -107,7 +117,10 @@ function act(code, tok, a) {
     case 'start': hostOnly(); if (room.phase !== 'lobby') return;
       if (room.players.filter(p => online(p)).length < 2) err('Servono almeno 2 giocatori.');
       if (room.mode === 'insieme' && !room.screens.some(s => online(s))) err('Collega prima la TV: le carte si vedono solo lì.');
-      newCard(room); return;
+      room.phase = 'attesa'; room.ready.clear(); bump(room); return;
+    case 'ready': if (!['attesa', 'esito'].includes(room.phase) || !now || (r && r.win)) return;
+      if (a.value === false) room.ready.delete(me.id); else room.ready.add(me.id);
+      bump(room); controllaPronti(room); return;
     case 'buzz': // vale il primo arrivato; un tocco in ritardo non prenota la carta dopo
       if (room.phase !== 'gioco' || !now || salta(room, me)) return;
       room.r = { id: me.id, name: me.name, look: me.look }; room.phase = 'risposta'; room.deadline = room.secs ? Date.now() + room.secs * 1000 : 0; bump(room); return;
@@ -117,15 +130,15 @@ function act(code, tok, a) {
     case 'fix': { // il giudice ha toccato il tasto sbagliato: si torna a prima del giudizio e si rifà il conto
       hostOnly(); if (room.mode !== 'insieme' || room.phase !== 'esito' || !now || !r.before || !!a.ok === r.ok) return;
       for (const [id, cards, pieces, skip] of r.before) { const p = byId(room, id); if (p) Object.assign(p, { cards: [...cards], pieces, skip }); }
-      r.late = false; apply(room, !!a.ok); auto(room); bump(room); return;
+      r.late = false; apply(room, !!a.ok); room.ready.delete(me.id); bump(room); return;
     }
     case 'pass': hostOnly(); if (room.phase === 'gioco' && now) nobody(room); return;
     case 'discard': if (room.phase !== 'esito' || !now || r.discard !== me.id || !me.cards.includes(a.card)) return;
-      me.cards.splice(me.cards.indexOf(a.card), 1); r.discard = null; auto(room); bump(room); return;
-    case 'next': hostOnly(); if (room.phase !== 'esito' || !now || r.win) return;
-      if (r.discard) { const p = byId(room, r.discard); if (p && online(p)) err(`${p.name} deve prima scartare una carta.`); if (p) p.cards.shift(); }
+      me.cards.splice(me.cards.indexOf(a.card), 1); r.discard = null; bump(room); controllaPronti(room); return;
+    case 'next': hostOnly(); if (!['attesa', 'esito'].includes(room.phase) || !now || (r && r.win)) return; // senza aspettare chi manca
+      if (r && r.discard) { const p = byId(room, r.discard); if (p && online(p)) err(`${p.name} deve prima scartare una carta.`); if (p) p.cards.shift(); }
       newCard(room); return;
-    case 'reset': hostOnly(); room.players.forEach(p => Object.assign(p, { cards: [], pieces: 0, skip: 0 })); Object.assign(room, { phase: 'lobby', round: 0, card: null, r: null, deadline: 0 }); bump(room); return;
+    case 'reset': hostOnly(); room.players.forEach(p => Object.assign(p, { cards: [], pieces: 0, skip: 0 })); room.ready.clear(); Object.assign(room, { phase: 'lobby', round: 0, card: null, r: null, deadline: 0 }); bump(room); return;
     case 'kick': hostOnly(); if (a.id !== me.id) remove(room, a.id); return;
     case 'leave': remove(room, me.id); return;
     default: err('Azione sconosciuta.');
@@ -138,7 +151,7 @@ function view(room, me) {
   const out = {
     code: room.code, v: room.v, me: me.id, tv: !!me.tv, host: room.hostId, mode: room.mode, level: room.level, phase: ph, round: room.round, secs: room.secs, tempi: TEMPI,
     screens: room.screens.filter(s => s.on).length, left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
-    players: room.players.map(p => ({ id: p.id, name: p.name, look: p.look, cards: p.cards, pieces: p.pieces, on: p.on, skip: ph !== 'lobby' && salta(room, p) }))
+    players: room.players.map(p => ({ id: p.id, name: p.name, look: p.look, cards: p.cards, pieces: p.pieces, on: p.on, ready: room.ready.has(p.id), skip: ph !== 'lobby' && salta(room, p) }))
   };
   if (c) {
     out.type = c.type;
@@ -168,6 +181,7 @@ function tick(now = Date.now()) {
   for (const room of rooms.values()) {
     if (now - room.touched > IDLE_MS) { rooms.delete(room.code); bump(room); continue; }
     for (const p of [...room.players, ...room.screens]) if (p.on !== online(p, now)) { p.on = !p.on; bump(room); }
+    controllaPronti(room);
     room.screens = room.screens.filter(s => s.on || now - s.seen < 10 * 60e3);
     const h = byId(room, room.hostId);
     if (h && !h.open && now - h.seen > HOST_MS) { const n = room.players.find(p => p.on); if (n) { room.hostId = n.id; bump(room); } }
@@ -175,7 +189,6 @@ function tick(now = Date.now()) {
     room.deadline = 0;
     if (room.phase === 'pronti') { room.phase = 'gioco'; bump(room); }
     else if (room.phase === 'risposta') finish(room, false, true);
-    else if (room.phase === 'esito') newCard(room);
   }
 }
 module.exports = { rooms, create, join, screen, act, state, tick };
